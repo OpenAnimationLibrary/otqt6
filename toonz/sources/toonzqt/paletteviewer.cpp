@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "toonzqt/paletteviewer.h"
 
 // TnzQt includes

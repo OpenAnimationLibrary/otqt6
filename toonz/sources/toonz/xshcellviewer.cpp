@@ -1,3 +1,4 @@
+#include <QActionGroup>
 #include "xshcellviewer.h"
 
 // Tnz6 includes

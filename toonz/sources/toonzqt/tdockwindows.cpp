@@ -244,8 +244,7 @@ int TDockWidget::isResizeGrip(QPoint p) {
 
   int marginType = 0;
   QRect geom(QPoint(0, 0), QPoint(width(), height()));
-  int margin = layout()->margin();
-  QRect contGeom(geom.adjusted(margin, margin, -margin, -margin));
+  QRect contGeom = geom.marginsRemoved(layout()->contentsMargins());
 
   if (geom.contains(p) && !contGeom.contains(p)) {
     if (p.x() < 15) marginType |= leftMargin;

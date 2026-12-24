@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "toonzqt/dvtextedit.h"
 #include "toonzqt/gutil.h"
 

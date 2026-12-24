@@ -1,3 +1,4 @@
+#include <QActionGroup>
 #include "toonzqt/flipconsole.h"
 // Include shared flipbook settings (e.g., FlipBookWhiteBgToggle) from toonz/
 #include "toonz/flipbooksettings.h"

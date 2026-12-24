@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "toonzqt/styleeditor.h"
 
 // TnzQt includes

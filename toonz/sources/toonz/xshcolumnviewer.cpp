@@ -1,4 +1,5 @@
 
+#include <QActionGroup>
 #include "xshcolumnviewer.h"
 
 // Tnz6 includes

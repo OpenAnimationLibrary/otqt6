@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "dvitemview.h"
 
 // Tnz6 includes

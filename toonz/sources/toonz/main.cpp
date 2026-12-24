@@ -88,7 +88,6 @@
 #ifndef x64
 #include <float.h>
 #endif
-#include <QtPlatformHeaders/QWindowsWindowFunctions>
 #endif
 
 using namespace DVGui;
@@ -736,25 +735,6 @@ int main(int argc, char *argv[]) {
       return 1;
     }
   }
-
-#ifdef _WIN32
-  // http://doc.qt.io/qt-5/windows-issues.html#fullscreen-opengl-based-windows
-  if (w.windowHandle())
-    QWindowsWindowFunctions::setHasBorderInFullScreen(w.windowHandle(), true);
-#endif
-
-  // Qt have started to support Windows Ink from 5.12.
-  // Unlike WinTab API used in Qt 5.9 the tablet behaviors are different and
-  // are (at least, for OT) problematic. The customized Qt5.15.2 are made with
-  // cherry-picking the WinTab feature to be officially introduced from 6.0.
-  // See https://github.com/shun-iwasawa/qt5/releases/tag/v5.15.2_wintab for
-  // details. The following feature can only be used with the customized Qt,
-  // with WITH_WINTAB build option, and in Windows-x64 build.
-
-#ifdef WITH_WINTAB
-  bool useQtNativeWinInk = Preferences::instance()->isQtNativeWinInkEnabled();
-  QWindowsWindowFunctions::setWinTabEnabled(!useQtNativeWinInk);
-#endif
 
   splash.showMessage(offsetStr + "Loading style sheet ...", Qt::AlignCenter,
                      Qt::white);

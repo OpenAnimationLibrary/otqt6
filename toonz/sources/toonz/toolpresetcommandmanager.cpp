@@ -1,3 +1,4 @@
+#include <QActionGroup>
 #include "toolpresetcommandmanager.h"
 
 #include "menubarcommandids.h"

@@ -385,7 +385,7 @@ void TLevelWriterAvi::save(const TImageP &img, int frameIndex) {
     psi.dwQuality      = ICQUALITY_DEFAULT;
     psi.rcFrame.right  = lx;
     psi.rcFrame.bottom = ly;
-    ::strcpy(psi.szName, m_path.getName().c_str());
+    wcsncpy_s(psi.szName, m_path.getWideName().c_str(), _TRUNCATE);
     int rc;
 
     if (AVIFileCreateStream(m_aviFile, &(m_videoStream), &(psi)))
