@@ -1,6 +1,6 @@
 # OTQt6
 
-The first milestone is a Windows x64 Qt6 build that launches OpenToonz, draws a stroke and reopens the saved scene. Keep changes limited to the Qt6 port. Use Windows runners only. Review shared changes for Apple Silicon portability and identify any untested assumptions.
+The first milestone is a Windows x64 Qt6 build that launches OpenToonz, draws a stroke and reopens the saved scene. Keep changes limited to the Qt6 port. Use Windows runners only. Windows is the sole build, test and review target. Apple Silicon review and validation are outside this repository’s scope.
 
 ## Baseline
 
@@ -20,4 +20,4 @@ Source inspection only. No Qt6 build or runtime result yet.
 
 ## Reporting results
 
-Record the upstream and OTQt6 commits, Qt and MSVC versions, Windows version, reproduction steps, expected and observed behavior, and logs or artifact link. Distinguish passed, failed, blocked and untested. Give each workaround a removal condition and describe any user-visible limitation. Keep platform-specific code guarded and avoid x86-only assumptions in shared code. Prepare small upstream proposals with a reproducible test for each confirmed fix.
+Record the upstream and OTQt6 commits, Qt and MSVC versions, Windows version, reproduction steps, expected and observed behavior, and logs or artifact link. Distinguish passed, failed, blocked and untested. Give each workaround a removal condition and describe any user-visible limitation. Keep platform-specific code guarded. Prepare small upstream proposals with a reproducible test for each confirmed fix.
