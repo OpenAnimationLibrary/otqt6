@@ -57,7 +57,7 @@ public:
 
 protected:
   void paintEvent(QPaintEvent *event) override;
-  void enterEvent(QEvent *event) override;
+  void enterEvent(QEnterEvent *event) override;
   void mouseMoveEvent(QMouseEvent *event) override;
 };
 
