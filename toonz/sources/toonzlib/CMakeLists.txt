@@ -397,3 +397,7 @@ elseif(BUILD_ENV_UNIXLIKE)
 
     target_link_libraries(toonzlib Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Qml Qt6::Multimedia ${GLUT_LIB} ${GL_LIB} ${GLEW_LIB} ${EXTRA_LIBS} ${MYPAINT_LIB_LDFLAGS})
 endif()
+
+# Build explicitly with --target scriptengine_test after the library builds.
+add_executable(scriptengine_test EXCLUDE_FROM_ALL tests/scriptengine_test.cpp)
+target_link_libraries(scriptengine_test PRIVATE toonzlib Qt6::Core Qt6::Qml)
