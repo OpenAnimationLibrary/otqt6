@@ -264,7 +264,7 @@ elseif(BUILD_TARGET_UNIX)
     )
 endif()
 
-qt5_wrap_cpp(SOURCES ${MOC_HEADERS})
+qt6_wrap_cpp(SOURCES ${MOC_HEADERS})
 
 add_library(tnzcore SHARED ${HEADERS} ${SOURCES})
 
@@ -366,7 +366,7 @@ elseif(BUILD_ENV_UNIXLIKE)
 endif()
 
 target_link_libraries(tnzcore
-    Qt5::Core Qt5::OpenGL Qt5::Network Qt5::Multimedia
+    Qt6::Core Qt6::Core5Compat Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Multimedia
     ${GL_LIB} ${GLUT_LIB} ${QT_LIB} ${Z_LIB} ${JPEG_LIB} ${LZ4_LIB}
     ${EXTRA_LIBS}
 )

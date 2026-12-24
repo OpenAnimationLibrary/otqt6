@@ -23,7 +23,7 @@ target_include_directories(toonzpreview PRIVATE
     ../include/toonzqt
     ../include/toonz
     ../include/tcg
-    ${Qt5Widgets_INCLUDE_DIRS}
+    ${Qt6Widgets_INCLUDE_DIRS}
 )
 
 target_link_libraries(toonzpreview PRIVATE
@@ -31,7 +31,7 @@ target_link_libraries(toonzpreview PRIVATE
     toonzqt
     shlwapi
     tnzcore
-    Qt5::Core
+    Qt6::Core Qt6::Core5Compat
     ${OpenCV_LIBS}
 )
 

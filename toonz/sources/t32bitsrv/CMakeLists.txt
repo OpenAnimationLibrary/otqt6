@@ -16,8 +16,8 @@ if(BUILD_TARGET_WIN)
 endif()
 
 target_link_libraries(t32bitsrv
-    Qt5::Core
-    Qt5::Network
+    Qt6::Core Qt6::Core5Compat
+    Qt6::Network
     tnzcore
     image
 )
