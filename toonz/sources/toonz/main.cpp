@@ -82,6 +82,7 @@
 #include <QSplashScreen>
 #include <QSurfaceFormat>
 #include <QTranslator>
+#include <QFile>
 #include <QFileInfo>
 #include <QSettings>
 #include <QLibraryInfo>
@@ -331,12 +332,20 @@ int main(int argc, char *argv[]) {
     argc = 1;
   }
 
-  const bool traceStartup = qEnvironmentVariableIntValue("OTQT6_TRACE_STARTUP") == 1;
+  const bool traceStartup =
+      qEnvironmentVariableIntValue("OTQT6_TRACE_STARTUP") == 1;
+  const QString tracePath = qEnvironmentVariable("OTQT6_STARTUP_LOG");
   QElapsedTimer startupTimer;
   startupTimer.start();
-  auto trace = [traceStartup, startupTimer](const char *stage) {
-    if (traceStartup)
-      qInfo() << "OTQt6" << startupTimer.elapsed() << "ms" << stage;
+  auto trace = [traceStartup, startupTimer, tracePath](const char *stage) {
+    if (!traceStartup) return;
+    const auto elapsed = startupTimer.elapsed();
+    qInfo() << "OTQt6" << elapsed << "ms" << stage;
+    if (!tracePath.isEmpty()) {
+      QFile log(tracePath);
+      if (log.open(QIODevice::WriteOnly | QIODevice::Append))
+        log.write(QByteArray::number(elapsed) + " ms " + stage + "\n");
+    }
   };
 
 #ifdef Q_OS_WIN
