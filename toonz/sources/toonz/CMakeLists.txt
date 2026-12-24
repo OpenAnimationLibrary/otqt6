@@ -534,7 +534,7 @@ if(BUILD_ENV_MSVC)
         endif()
     endif()
     target_link_libraries(OpenToonz
-        Qt6::EntryPoint Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml
+        Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml
         Qt6::Qml Qt6::Widgets Qt6::PrintSupport Qt6::Multimedia Qt6::UiTools
         ${GL_LIB} ${GLUT_LIB}
         ${EXTRA_LIBS} strmiids
@@ -590,7 +590,7 @@ elseif(BUILD_ENV_UNIXLIKE)
     endif()
 
     if(BUILD_TARGET_WIN)
-        set(EXTRA_LIBS ${EXTRA_LIBS} Qt6::EntryPoint -lstrmiids -mwindows)
+        set(EXTRA_LIBS ${EXTRA_LIBS} -lstrmiids -mwindows)
     endif()
 
     target_link_libraries(
