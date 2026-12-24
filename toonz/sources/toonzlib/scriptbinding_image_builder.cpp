@@ -87,13 +87,13 @@ QJSValue ImageBuilder::ctor(QJSEngine *engine, const QJSValueList &args) {
   ImageBuilder *imageBuilder = 0;
   if (args.size() == 2 || args.size() == 3) {
     if (!args[0].isNumber() || !args[1].isNumber()) {
-      engine->throwError("Bad arguments: expected width,height[,type]");
+      engine->throwError(QStringLiteral("Bad arguments: expected width,height[,type]"));
       return QJSValue();
     }
     int width  = (int)(args[0].toNumber());
     int height = (int)(args[1].toNumber());
     if (width <= 0 || height <= 0) {
-      engine->throwError("Bad size");
+      engine->throwError(QStringLiteral("Bad size"));
       return QJSValue();
     }
     QString type;
@@ -117,7 +117,7 @@ QJSValue ImageBuilder::ctor(QJSEngine *engine, const QJSValueList &args) {
     }
   } else {
     if (args.size() != 0) {
-      engine->throwError("Bad argument count. expected: width,height[,type]");
+      engine->throwError(QStringLiteral("Bad argument count. expected: width,height[,type]"));
       return QJSValue();
     }
     imageBuilder = new ImageBuilder();
@@ -197,7 +197,7 @@ QString ImageBuilder::addImage(const TImageP &img, const TAffine &aff) {
     // vector image
     if (!m_img) {
       // transform
-      TVectorImageP vi = img->cloneImage();
+      TVectorImageP vi{TImageP(img->cloneImage())};
       vi->transform(aff);
       m_img = vi;
     } else {
