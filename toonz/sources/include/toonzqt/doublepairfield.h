@@ -223,6 +223,8 @@ signals:
 */
 
 class DVAPI DoublePairField : public DoubleValuePairField {
+  Q_OBJECT
+
 public:
   DoublePairField(QWidget *parent = 0, bool isMaxRangeLimited = true);
   ~DoublePairField() {}

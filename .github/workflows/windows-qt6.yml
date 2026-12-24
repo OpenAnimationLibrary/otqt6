@@ -91,3 +91,28 @@ jobs:
         run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
       - name: Compile OpenToonz
         run: cmake --build toonz/build --config Release --target OpenToonz --parallel 3 -- /v:minimal /clp:ErrorsOnly
+
+      - name: Stage portable Qt6 drawing build
+        shell: pwsh
+        run: |
+          $dest = New-Item -Type Directory -Path OTQt6
+          Copy-Item toonz/build/Release/*.dll, toonz/build/Release/OpenToonz.exe $dest
+          Copy-Item thirdparty/glut/3.7.6/lib/glut64.dll, thirdparty/glew/glew-1.9.0/bin/64bit/glew32.dll $dest
+          foreach ($dll in 'libiconv-2','libintl-8','libjson-c-2','libmypaint-1-4-0') {
+            Copy-Item "thirdparty/libmypaint/dist/64/$dll.dll" $dest
+          }
+          Copy-Item "$env:OpenCV_DIR/x64/vc16/bin/opencv_world4130.dll" $dest
+          $binaries = Get-ChildItem toonz/build/Release -File | Where-Object Extension -In '.exe','.dll'
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --dir $dest.FullName $binaries.FullName
+          if ($LASTEXITCODE) { throw 'Qt deployment failed' }
+          foreach ($file in 'OpenToonz.exe','Qt6Core.dll','Qt6Widgets.dll','platforms/qwindows.dll') {
+            if (!(Test-Path "OTQt6/$file")) { throw "Missing $file" }
+          }
+          Copy-Item stuff OTQt6/portablestuff -Recurse
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OTQt6-Windows-x64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: OTQt6/
+          if-no-files-found: error
+          retention-days: 7
