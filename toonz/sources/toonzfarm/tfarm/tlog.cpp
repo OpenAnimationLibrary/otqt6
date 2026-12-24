@@ -70,16 +70,14 @@ void notify(LEVEL level, const QString &msg) {
   GetModuleFileName(0, buf, _MAX_PATH);
 
   HANDLE handle =
-      RegisterEventSource(NULL,  // uses local computer
+      RegisterEventSourceA(NULL,  // uses local computer
                           TFilePath(buf).getName().c_str());  // source name
 
-  LPCTSTR lpszStrings[2];
-  TCHAR szMsg[256];
+  LPCWSTR lpszStrings[2];
   DWORD dwErr = 1;
-  _stprintf(szMsg, TEXT("%s error: %d"), "appname", dwErr);
 
-  lpszStrings[0] = lpszStrings[1] = (LPCTSTR)msg.data();
-  ReportEvent(handle,                     // event log handle
+  lpszStrings[0] = lpszStrings[1] = reinterpret_cast<LPCWSTR>(msg.utf16());
+  ReportEventW(handle,                     // event log handle
               Level2WinEventType(level),  // event type
               0,                          // category zero
               dwErr,                      // event identifier
