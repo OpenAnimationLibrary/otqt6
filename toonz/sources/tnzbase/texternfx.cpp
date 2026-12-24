@@ -278,7 +278,7 @@ void TExternalProgramFx::doCompute(TTile &tile, double frame,
   GetStartupInfoA(&si);
 
   BOOL ret = CreateProcessA(
-      executablePath.c_str()       ,           // name of executable module
+      executablePath.c_str(),                  // name of executable module
       buffer,                                   // command line string
       NULL,                                     // SD
       NULL,                                     // SD
@@ -463,8 +463,8 @@ void ExternalProgramFx::doCompute(TTile &tile, double frame,
   GetStartupInfoA(&si);
 
   BOOL ret =
-      CreateProcess(NULL,                     // name of executable module
-                    (char *)cmdline.c_str(),  // command line string
+      CreateProcessA(NULL,                     // name of executable module
+                    cmdline.data(),           // command line string
                     NULL,                     // SD
                     NULL,                     // SD
                     TRUE,                     // handle inheritance option
