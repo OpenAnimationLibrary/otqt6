@@ -725,7 +725,7 @@ if(WITH_TRANSLATION)
             if(EXISTS "${ts_file}")
                 add_custom_command(
                     TARGET "${module}" POST_BUILD 
-                    COMMAND ${Qt6_LRELEASE_EXECUTABLE} "${ts_file}" -qm "${qm_tmp_file}"
+                    COMMAND Qt6::lrelease "${ts_file}" -qm "${qm_tmp_file}"
                     COMMAND ${CMAKE_COMMAND} -E rename ${qm_tmp_file} ${qm_file}
                     DEPENDS "${ts_file}"
                     BYPRODUCTS "${qm_file}"
