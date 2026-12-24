@@ -76,7 +76,7 @@
 #include <QAbstractNativeEventFilter>
 #include <QByteArray>
 #include <QSplashScreen>
-#include <QGLPixelBuffer>
+#include <QSurfaceFormat>
 #include <QTranslator>
 #include <QFileInfo>
 #include <QSettings>
@@ -489,15 +489,15 @@ int main(int argc, char *argv[]) {
   if (!isRunScript) splash.show();
   a.processEvents();
 
-  splash.showMessage(offsetStr + "Initializing QGLFormat...", Qt::AlignCenter,
+  splash.showMessage(offsetStr + "Initializing OpenGL...", Qt::AlignCenter,
                      Qt::white);
   a.processEvents();
 
   // OpenGL
-  QGLFormat fmt;
-  fmt.setAlpha(true);
-  fmt.setStencil(true);
-  QGLFormat::setDefaultFormat(fmt);
+  QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+  fmt.setAlphaBufferSize(8);
+  fmt.setStencilBufferSize(8);
+  QSurfaceFormat::setDefaultFormat(fmt);
 
 #ifndef __HAIKU__
   glutInit(&argc, argv);
