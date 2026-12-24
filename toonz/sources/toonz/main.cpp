@@ -740,6 +740,7 @@ int main(int argc, char *argv[]) {
   // Carico lo styleSheet
   QString currentStyle = Preferences::instance()->getCurrentStyleSheet();
   a.setStyleSheet(currentStyle);
+  trace("Style sheet applied");
 
   // Parse inital stylesheet in ThemeManager
   themeManager.parseCustomPropertiesFromStylesheet(currentStyle);
@@ -763,6 +764,7 @@ int main(int argc, char *argv[]) {
     w.setWindowState(w.windowState() | Qt::WindowMaximized);
 
   ExpressionReferenceManager::instance()->init();
+  trace("Window geometry and expression references ready");
 
 #ifndef MACOSX
   // Workaround for the maximized window case: Qt delivers two resize events,
@@ -779,12 +781,14 @@ int main(int argc, char *argv[]) {
 
   QRect splashGeometry = splash.geometry();
   splash.finish(&w);
+  trace("Splash finished");
 
   a.setQuitOnLastWindowClosed(false);
   // a.connect(&a, SIGNAL(lastWindowClosed()), &a, SLOT(quit()));
   if (Preferences::instance()->isLatestVersionCheckEnabled())
     w.checkForUpdates();
 
+  trace("Showing main window");
   w.show();
   trace("Main window shown");
 
