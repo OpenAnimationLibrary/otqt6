@@ -1306,7 +1306,7 @@ bool SceneViewer::event(QEvent *e) {
       TApp::instance()->getCurrentTool()->storeTool();
     }
 
-    std::string keyStr = QKeySequence(keyEvent->key() + keyEvent->modifiers())
+    std::string keyStr = QKeySequence(keyEvent->keyCombination())
                              .toString()
                              .toStdString();
     QAction *action = CommandManager::instance()->getActionFromShortcut(keyStr);
