@@ -65,14 +65,17 @@
 #include "tvectorbrushstyle.h"
 #include "tfont.h"
 
-#include "kis_tablet_support_win8.h"
-
 #ifdef MACOSX
 #include "tipc.h"
 #endif
 
 // Qt includes
 #include <QApplication>
+#include <QAction>
+#include <QDebug>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QAbstractEventDispatcher>
 #include <QAbstractNativeEventFilter>
 #include <QByteArray>
@@ -328,19 +331,37 @@ int main(int argc, char *argv[]) {
     argc = 1;
   }
 
-  // Enables high-DPI scaling. This attribute must be set before QApplication is
-  // constructed. Available from Qt 5.6.
-  QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+  const bool traceStartup = qEnvironmentVariableIntValue("OTQT6_TRACE_STARTUP") == 1;
+  QElapsedTimer startupTimer;
+  startupTimer.start();
+  auto trace = [traceStartup, startupTimer](const char *stage) {
+    if (traceStartup)
+      qInfo() << "OTQt6" << startupTimer.elapsed() << "ms" << stage;
+  };
+
+#ifdef Q_OS_WIN
+  // Qt chooses its OpenGL backend while constructing QApplication.
+  QApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
+  QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
+  // Keep menu icon sizing consistent at fractional Windows scale factors.
+  QApplication::setAttribute(Qt::AA_Use96Dpi);
+#endif
+  QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+  fmt.setAlphaBufferSize(8);
+  fmt.setStencilBufferSize(8);
+  QSurfaceFormat::setDefaultFormat(fmt);
+
   // Use the exact OS scale factor (e.g. 1.25, 1.5) instead of rounding it to
   // an integer. The QT_SCALE_FACTOR_ROUNDING_POLICY environment variable still
   // overrides this.
   if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR_ROUNDING_POLICY"))
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
-#endif
-
+  trace("Constructing QApplication");
   QApplication a(argc, argv);
+  trace("QApplication ready");
+  if (traceStartup)
+    qInfo() << "OTQt6 runtime" << qVersion() << a.platformName();
 
 #ifdef MACOSX
   // This workaround is to avoid missing left button problem on Qt5.6.0.
@@ -377,14 +398,6 @@ int main(int argc, char *argv[]) {
   a.installNativeEventFilter(new OSXMouseDragFilter);
 #endif
 
-#ifdef Q_OS_WIN
-  //	Since currently OpenToonz does not work with OpenGL of software or
-  // angle,	force Qt to use desktop OpenGL
-  // FIXME: This options should be called before constructing the application.
-  // Thus, ANGLE seems to be enabled as of now.
-  a.setAttribute(Qt::AA_UseDesktopOpenGL, true);
-#endif
-
   // Some Qt objects are destroyed badly without a living qApp. So, we must
   // enforce a way to either
   // postpone the application destruction until the very end, OR ensure that
@@ -409,25 +422,6 @@ int main(int argc, char *argv[]) {
   unsigned int fpWord = 0;
   _controlfp_s(&fpWord, 0, 0);
 #endif
-#endif
-
-#ifdef _WIN32
-  // At least on windows, Qt's 4.5.2 native windows feature tend to create
-  // weird flickering effects when dragging panel separators.
-  a.setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
-#endif
-
-  // Enable to render smooth icons on high dpi monitors
-  a.setAttribute(Qt::AA_UseHighDpiPixmaps);
-
-#ifdef _WIN32
-  // BUG_WORKAROUND: #20230627
-  // This attribute is set to make menubar icon to be always (16 x devPixRatio).
-  // Without this attribute the menu bar icon size becomes the same as tool bar
-  // when Windows scale is in 125%. Currently hiding the menu bar icon is done
-  // by setting transparent pixmap only in menu bar icon size. So the size must
-  // be different between for menu bar and for tool bar.
-  a.setAttribute(Qt::AA_Use96Dpi);
 #endif
 
   // Set the app's locale for numeric stuff to standard C. This is important for
@@ -489,16 +483,6 @@ int main(int argc, char *argv[]) {
   if (!isRunScript) splash.show();
   a.processEvents();
 
-  splash.showMessage(offsetStr + "Initializing OpenGL...", Qt::AlignCenter,
-                     Qt::white);
-  a.processEvents();
-
-  // OpenGL
-  QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-  fmt.setAlphaBufferSize(8);
-  fmt.setStencilBufferSize(8);
-  QSurfaceFormat::setDefaultFormat(fmt);
-
 #ifndef __HAIKU__
   glutInit(&argc, argv);
 #endif
@@ -513,6 +497,7 @@ int main(int argc, char *argv[]) {
 
   // Toonz environment
   initToonzEnv(argumentPathValues);
+  trace("Environment and I/O ready");
 
   // Read the saved preference only after the Toonz environment is initialized.
   // Preserve existing platform defaults when enabled; disabling also prevents
@@ -540,6 +525,7 @@ int main(int argc, char *argv[]) {
 
   // Initialize thread components
   TThread::init();
+  trace("Thread services ready");
 
   TProjectManager *projectManager = TProjectManager::instance();
   if (Preferences::instance()->isSVNEnabled()) {
@@ -636,7 +622,7 @@ int main(int argc, char *argv[]) {
 
   QTranslator qtTranslator;
   qtTranslator.load("qt_" + QLocale::system().name(),
-                    QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+                    QLibraryInfo::path(QLibraryInfo::TranslationsPath));
   a.installTranslator(&qtTranslator);
 
   // Aggiorno la traduzione delle properties di tutti i tools
@@ -673,6 +659,7 @@ int main(int argc, char *argv[]) {
 
   TTool::setApplication(TApp::instance());
   TApp::instance()->init();
+  trace("TApp ready");
 
   splash.showMessage(offsetStr + "Loading Plugins...", Qt::AlignCenter,
                      Qt::white);
@@ -693,6 +680,7 @@ int main(int argc, char *argv[]) {
 
   /*-- Layoutファイル名をMainWindowのctorに渡す --*/
   MainWindow w(argumentLayoutFileName);
+  trace("Main window constructed");
   CrashHandler::attachParentWindow(&w);
   CrashHandler::reportProjectInfo(true);
 
@@ -789,9 +777,11 @@ int main(int argc, char *argv[]) {
     w.checkForUpdates();
 
   w.show();
+  trace("Main window shown");
 
   // Show floating panels only after the main window has been shown
   w.startupFloatingPanels();
+  trace("Floating panels started");
 
   const QByteArray defaultStartupTool =
       Preferences::instance()->getDefaultStartupTool().toLatin1();
@@ -806,7 +796,6 @@ int main(int argc, char *argv[]) {
     if (TFileStatus(loadFilePath).doesExist()) IoCmd::loadScene(loadFilePath);
   }
 
-  QFont *myFont;
   QString fontName  = Preferences::instance()->getInterfaceFont();
   QString fontStyle = Preferences::instance()->getInterfaceFontStyle();
 
@@ -824,13 +813,13 @@ int main(int argc, char *argv[]) {
     // Do nothing. A default font should load
   }
 
-  myFont = new QFont(fontName);
-  myFont->setPixelSize(EnvSoftwareCurrentFontSize);
-  myFont->setBold(isBold);
-  myFont->setItalic(isItalic);
-  myFont->setKerning(hasKerning);
+  QFont myFont(fontName);
+  myFont.setPixelSize(EnvSoftwareCurrentFontSize);
+  myFont.setBold(isBold);
+  myFont.setItalic(isItalic);
+  myFont.setKerning(hasKerning);
 
-  a.setFont(*myFont);
+  a.setFont(myFont);
 
   QAction *action = CommandManager::instance()->getAction("MI_OpenTMessage");
   if (action)
@@ -858,20 +847,13 @@ int main(int argc, char *argv[]) {
 #endif
 #endif
 
-#ifdef _WIN32
-  if (Preferences::instance()->isWinInkEnabled()) {
-    KisTabletSupportWin8 *penFilter = new KisTabletSupportWin8();
-    if (penFilter->init()) {
-      a.installNativeEventFilter(penFilter);
-    } else {
-      delete penFilter;
-    }
-  }
-#endif
-
+  // Let Qt6 deliver native tablet events without the Qt5 pointer filter.
   a.installEventFilter(TApp::instance());
 
+  if (traceStartup)
+    QTimer::singleShot(0, &a, [trace]() { trace("Event loop active"); });
   int ret = a.exec();
+  trace("Event loop stopped");
 
   TUndoManager::manager()->reset();
   PreviewFxManager::instance()->reset();

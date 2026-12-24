@@ -85,7 +85,9 @@ jobs:
           copy /Y libpng-1.6.21\scripts\pnglibconf.h.prebuilt libpng-1.6.21\pnglibconf.h
 
           cd ..
-          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%" -DWITH_WINTAB=OFF
+          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%"
         shell: cmd
+      - name: Compile main.cpp with OpenToonz settings
+        run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
       - name: Compile OpenToonz
         run: cmake --build toonz/build --config Release --target OpenToonz --parallel 3 -- /v:minimal /clp:ErrorsOnly

@@ -186,7 +186,6 @@ set(HEADERS
     keyframedata.h
     keyframemover.h
     keyframeselection.h
-    kis_tablet_support_win8.h
     menubarcommandids.h
     moviegenerator.h
     scanlist.h
@@ -312,7 +311,6 @@ set(SOURCES
     soundtrackexport.cpp
     startuppopup.cpp
     subcameramanager.cpp
-    kis_tablet_support_win8.cpp
     timestretchpopup.cpp
     trackerpopup.cpp
     alignmentpane.cpp
@@ -500,10 +498,6 @@ include_directories(
 
 if (WITH_CANON)
     add_definitions(-DWITH_CANON)
-endif()
-
-if (WITH_WINTAB AND BUILD_TARGET_WIN AND (PLATFORM EQUAL 64))
-    add_definitions(-DWITH_WINTAB)
 endif()
 
 if(BUILD_ENV_APPLE)
@@ -786,4 +780,13 @@ elseif(BUILD_ENV_UNIXLIKE AND NOT BUILD_TARGET_WIN)
         DESTINATION share/opentoonz
     )
 
+endif()
+
+# Check the startup translation unit without waiting for every DLL to link.
+if(BUILD_ENV_MSVC)
+    add_library(otqt6_startup OBJECT EXCLUDE_FROM_ALL main.cpp)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
+        set_property(TARGET otqt6_startup PROPERTY ${prop}
+                     "$<TARGET_PROPERTY:OpenToonz,${prop}>")
+    endforeach()
 endif()
