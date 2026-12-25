@@ -144,6 +144,8 @@ bool readVersion(FILE *chan, int &version) {
   return true;
 }
 
+// C++23: use std::expected to distinguish a bad header from an invalid frame
+// or thumbnail table when reporting a failed level load.
 bool readHeaderAndOffsets(FILE *chan, TzlOffsetMap &frameOffsTable,
                           TzlOffsetMap &iconOffsTable, TDimension &res,
                           int &version, QString &creator, TINT32 *_frameCount,

@@ -161,6 +161,7 @@ const unsigned int c_maxuint = (unsigned int)(~0U);
 #define DV_ALIGNED(val) __attribute__((aligned(val)))
 #endif
 
+// C++23: use std::byteswap for these integer helpers and retain their public types.
 inline short swapShort(short val) { return ((val >> 8) & 0x00ff) | (val << 8); }
 inline TINT32 swapTINT32(TINT32 val) {
   TINT32 appo, aux, aux1;
