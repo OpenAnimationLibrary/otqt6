@@ -1,6 +1,7 @@
 
 
 // TnzCore includes
+#include <QActionGroup>
 #include "tpalette.h"
 #include "tcolorstyles.h"
 #include "tundo.h"

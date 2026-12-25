@@ -28,6 +28,8 @@ class QMouseEvent;
 class QTabletEvent;
 class QKeyEvent;
 class QUrl;
+class QScreen;
+class QRect;
 class TFilePath;
 
 //=============================================================================
@@ -132,6 +134,14 @@ qreal DVAPI getDevicePixelRatio(const QWidget *widget = nullptr);
 QPen DVAPI pixelAlignedPen(const QColor &color, qreal logicalWidth,
                            const QPaintDevice *device,
                            Qt::PenCapStyle cap = Qt::SquareCap);
+
+//-----------------------------------------------------------------------------
+
+// Returns the screen showing the largest part of \b rect (global coordinates),
+// or the primary screen if \b rect is on no screen. This is the screen that
+// QDesktopWidget::screenGeometry() and availableGeometry() used to pick.
+QScreen DVAPI *screenForRect(const QRect &rect);
+QScreen DVAPI *screenForWidget(const QWidget *widget);
 
 //-----------------------------------------------------------------------------
 

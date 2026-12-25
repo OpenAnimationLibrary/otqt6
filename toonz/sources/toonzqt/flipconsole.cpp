@@ -1,3 +1,4 @@
+#include <QActionGroup>
 #include "toonzqt/flipconsole.h"
 // Include shared flipbook settings (e.g., FlipBookWhiteBgToggle) from toonz/
 #include "toonz/flipbooksettings.h"
@@ -41,7 +42,6 @@
 #include <QStyle>
 #include <QStylePainter>
 #include <QStyleOption>
-#include <QStyleOptionFrameV3>
 #include <QSettings>
 #include <QPushButton>
 #include <QScrollBar>
@@ -1536,7 +1536,7 @@ void FlipConsole::onLoadBox(bool isDefine) {
 
   if (shrink != 1) {
 #ifdef _WIN32
-    MessageBox(0, "Cannot use loading box with a shrink factor! ", "Warning",
+    MessageBoxA(0, "Cannot use loading box with a shrink factor! ", "Warning",
                MB_OK);
 #endif
     setChecked(eUseLoadBox, false);

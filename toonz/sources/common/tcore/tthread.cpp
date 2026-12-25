@@ -21,7 +21,6 @@
 
 // Qt includes
 #include <QMultiMap>
-#include <QMutableMapIterator>
 #include <QMutex>
 #include <QWaitCondition>
 #include <QMetaType>
@@ -738,7 +737,7 @@ void Executor::shutdown() {
     }
 
     // Finally, deal with the global queue tasks
-    QMutableMapIterator<int, RunnableP> jt(globalImp->m_tasks);
+    QMutableMultiMapIterator<int, RunnableP> jt(globalImp->m_tasks);
     while (jt.hasNext()) {
       jt.next();
       RunnableP task = jt.value();
@@ -873,7 +872,7 @@ void Executor::cancelAll() {
   // Finally, clear the global tasks list from all tasks inserted by this
   // executor
   // NOTE: An easier way here?
-  QMutableMapIterator<int, RunnableP> jt(globalImp->m_tasks);
+  QMutableMultiMapIterator<int, RunnableP> jt(globalImp->m_tasks);
   while (jt.hasNext()) {
     jt.next();
     if (jt.value()->m_id == m_id) {
@@ -1031,10 +1030,14 @@ void ExecutorImp::refreshAssignments() {
   int e, executorsCount = m_executorIdPool.acquiredSize();
 
   int i, tasksCount = m_tasks.size();
-  QMultiMap<int, RunnableP>::iterator it;
-  for (i = 0, e = 0, it = m_tasks.end() - 1;
-       i < tasksCount && e < executorsCount; ++i, --it) {
-    // std::cout<< "global tasks-refreshAss" << std::endl;
+  // From the last task to the first. The iterator steps back at the top of
+  // the loop, so it never moves before the first task or back from the end of
+  // an empty queue: Qt 6 keeps the tasks in a std::multimap, where that is
+  // undefined and crashed.
+  QMultiMap<int, RunnableP>::iterator it = m_tasks.end();
+  for (i = 0, e = 0;
+       i < tasksCount && e < executorsCount && it != m_tasks.begin(); ++i) {
+    --it;
     // Take the task
     RunnableP task = it.value();
     task->m_load   = task->taskLoad();
@@ -1101,10 +1104,12 @@ inline void Worker::takeTask() {
   int e, executorsCount = executorIdPool.acquiredSize();
 
   int i, tasksCount = globalImp->m_tasks.size();
-  QMultiMap<int, RunnableP>::iterator it;
-  for (i = 0, e = 0, it = globalImp->m_tasks.end() - 1;
-       i < tasksCount && e < executorsCount; ++i, --it) {
-    // std::cout<< "global tasks-takeTask" << std::endl;
+  // From the last task to the first, as in refreshAssignments
+  QMultiMap<int, RunnableP>::iterator it = globalImp->m_tasks.end();
+  for (i = 0, e = 0;
+       i < tasksCount && e < executorsCount && it != globalImp->m_tasks.begin();
+       ++i) {
+    --it;
     // Take the first task
     RunnableP task = it.value();
     task->m_load   = task->taskLoad();

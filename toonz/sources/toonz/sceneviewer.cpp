@@ -87,7 +87,7 @@
 #include <QEvent>
 #include <QScreen>
 #include <QInputMethod>
-#include <QGLContext>
+#include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <QMainWindow>
 #include <QStyle>

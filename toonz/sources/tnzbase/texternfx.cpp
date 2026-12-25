@@ -270,15 +270,15 @@ void TExternalProgramFx::doCompute(TTile &tile, double frame,
   std::string expandedargs;
   char buffer[1024];
 #ifdef _WIN32
-  ExpandEnvironmentStrings(args.c_str(), buffer, 1024);
+  ExpandEnvironmentStringsA(args.c_str(), buffer, 1024);
 
-  STARTUPINFO si;
+  STARTUPINFOA si;
   PROCESS_INFORMATION pinfo;
 
-  GetStartupInfo(&si);
+  GetStartupInfoA(&si);
 
-  BOOL ret = CreateProcess(
-      (char *)executablePath.c_str(),           // name of executable module
+  BOOL ret = CreateProcessA(
+      executablePath.c_str(),                  // name of executable module
       buffer,                                   // command line string
       NULL,                                     // SD
       NULL,                                     // SD
@@ -457,14 +457,14 @@ void ExternalProgramFx::doCompute(TTile &tile, double frame,
   std::string cmdline = program + arglist;
 
 #ifdef _WIN32
-  STARTUPINFO si;
+  STARTUPINFOA si;
   PROCESS_INFORMATION pinfo;
 
-  GetStartupInfo(&si);
+  GetStartupInfoA(&si);
 
   BOOL ret =
-      CreateProcess(NULL,                     // name of executable module
-                    (char *)cmdline.c_str(),  // command line string
+      CreateProcessA(NULL,                     // name of executable module
+                    cmdline.data(),           // command line string
                     NULL,                     // SD
                     NULL,                     // SD
                     TRUE,                     // handle inheritance option

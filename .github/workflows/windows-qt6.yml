@@ -1,0 +1,187 @@
+name: Windows Qt6
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['toonz/**', 'thirdparty/**', '.github/workflows/windows-qt6.yml']
+permissions:
+  contents: read
+concurrency:
+  group: qt6-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      # Visual Studio related variables
+      MSVCVERSION: "Visual Studio 17 2022"  # Visual Studio version
+
+      # Boost-related variables
+      BOOST_TOOLSET: "14.3"                 # Boost MSVC Toolset version
+      BOOST_VERSION: "1.87.0"               # Boost version
+      BOOST_ROOT: C:\local\boost_1_87_0     # Path to Boost library root
+
+      # OpenCV-related variables
+      OPENCV_VERSION: "4.13.0"              # OpenCV version
+      OpenCV_DIR: C:\tools\opencv\build     # Path to OpenCV
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+
+      # Cache OpenCV and Boost libraries
+      - name: Cache OpenCV and Boost
+        id: cache-deps
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            C:\tools\opencv
+            ${{ env.BOOST_ROOT }}
+          key: ${{ runner.os }}-opencv-boost-${{ env.OPENCV_VERSION }}-boost-${{ env.BOOST_VERSION }}
+      # Install OpenCV and Boost if the cache is missing
+      - name: Install OpenCV and Boost if cache is missing
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        run: |
+          @echo on
+          choco install opencv --version=${{ env.OPENCV_VERSION }} -y || exit /b 1
+          choco install boost-msvc-${{ env.BOOST_TOOLSET }} --version=${{ env.BOOST_VERSION }} -y || exit /b 1
+        shell: cmd
+
+      - name: Cache installed dependencies before compilation
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            C:\tools\opencv
+            ${{ env.BOOST_ROOT }}
+          key: ${{ steps.cache-deps.outputs.cache-primary-key }}
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          modules: 'qt5compat qtmultimedia qtserialport'
+          cache: true
+
+      - name: Install third-party prebuilt libs (LFS workaround)
+        run: |
+          @echo on
+          curl -fsSL -o thirdparty-libs.zip https://github.com/andeon/opentoonz-thirdparty-libs/releases/download/prebuilt-libs-v1/thirdparty-libs.zip
+          7z x -y thirdparty-libs.zip
+        shell: cmd
+
+      # Add msbuild to PATH for build process
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      # CMake configuration step
+      - name: CMake configuration
+        run: |
+          @echo on
+          cd thirdparty
+          copy /Y tiff-4.0.3\libtiff\tif_config.vc.h tiff-4.0.3\libtiff\tif_config.h
+          copy /Y tiff-4.0.3\libtiff\tiffconf.vc.h tiff-4.0.3\libtiff\tiffconf.h
+          copy /Y libpng-1.6.21\scripts\pnglibconf.h.prebuilt libpng-1.6.21\pnglibconf.h
+
+          cd ..
+          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%"
+        shell: cmd
+      - name: Build and verify Toonz Raster compression helpers
+        run: |
+          cmake --build toonz/build --config Release --target lzocompress lzodecompress -- /v:minimal
+          if ($LASTEXITCODE) { throw 'LZO build failed' }
+          New-Item -ItemType Directory -Path OTQt6
+          Copy-Item toonz/build/Release/lzocompress.exe, toonz/build/Release/lzodecompress.exe OTQt6/
+          @'
+          import pathlib, subprocess
+          folder = pathlib.Path("OTQt6").resolve()
+          def run(tool, data, *sizes):
+              return subprocess.run([folder / tool, *map(str, sizes)], input=data,
+                                    stdout=subprocess.PIPE, check=True, timeout=30).stdout
+          pixels = bytes(range(256)) * 4096
+          packed = run("lzocompress.exe", pixels, len(pixels))
+          restored = run("lzodecompress.exe", packed, len(pixels), len(packed))
+          if restored != pixels:
+              raise RuntimeError("LZO round trip changed raster bytes")
+          print("LZO round trip passed", len(restored), "bytes")
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'LZO round trip failed' }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OTQt6-TLV-helpers-x64
+          path: OTQt6/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Compile main.cpp with OpenToonz settings
+        run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
+      - name: Compile OpenToonz
+        run: cmake --build toonz/build --config Release --target OpenToonz --parallel 3 -- /v:minimal /clp:ErrorsOnly
+
+      - name: Stage portable Qt6 drawing build
+        shell: pwsh
+        run: |
+          $dest = Get-Item OTQt6
+          Copy-Item toonz/build/Release/*.dll, toonz/build/Release/OpenToonz.exe $dest
+          Copy-Item thirdparty/glut/3.7.6/lib/glut64.dll, thirdparty/glew/glew-1.9.0/bin/64bit/glew32.dll $dest
+          foreach ($dll in 'libiconv-2','libintl-8','libjson-c-2','libmypaint-1-4-0') {
+            Copy-Item "thirdparty/libmypaint/dist/64/$dll.dll" $dest
+          }
+          Copy-Item "$env:OpenCV_DIR/x64/vc16/bin/opencv_world4130.dll" $dest
+          $binaries = Get-ChildItem toonz/build/Release -File | Where-Object Extension -In '.exe','.dll'
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --dir $dest.FullName $binaries.FullName
+          if ($LASTEXITCODE) { throw 'Qt deployment failed' }
+          foreach ($file in 'OpenToonz.exe','lzocompress.exe','lzodecompress.exe','Qt6Core.dll','Qt6Widgets.dll','platforms/qwindows.dll') {
+            if (!(Test-Path "OTQt6/$file")) { throw "Missing $file" }
+          }
+          Copy-Item stuff OTQt6/portablestuff -Recurse
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OTQt6-Windows-x64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: OTQt6/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Trace portable startup on Windows with software OpenGL
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $env:OTQT6_TRACE_STARTUP = '1'
+          $env:OTQT6_STARTUP_LOG = Join-Path $env:RUNNER_TEMP 'startup.log'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $dir = (Resolve-Path OTQt6).Path
+          # The hosted runner lacks a usable desktop GL driver. Keep the
+          # application and Qt on the same GL implementation for this test.
+          # Only modify the runner copy after uploading the portable build.
+          Copy-Item "$dir/opengl32sw.dll" "$dir/opengl32.dll"
+          $app = Start-Process "$dir\OpenToonz.exe" -WorkingDirectory $dir -PassThru
+          try {
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($app.HasExited) { throw "Exited during startup with code $($app.ExitCode)" }
+              if ((Test-Path $env:OTQT6_STARTUP_LOG) -and
+                  (Select-String -Quiet -Path $env:OTQT6_STARTUP_LOG -SimpleMatch 'Event loop active')) {
+                Write-Host 'Portable application reached its event loop.'
+                return
+              }
+              Start-Sleep -Seconds 1
+            }
+            throw 'Event loop checkpoint not reached in 90 seconds'
+          } finally {
+            if (Test-Path $env:OTQT6_STARTUP_LOG) { Get-Content $env:OTQT6_STARTUP_LOG }
+            if ($app.HasExited) {
+              Get-ChildItem "$env:LOCALAPPDATA/OpenToonz" -Filter 'Crash*.log' -Recurse -ErrorAction SilentlyContinue |
+                ForEach-Object { Get-Content $_.FullName | Select-String 'Crash Reason|GPU |OpenGL|^ *[0-9]+>' }
+            }
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
+
+      - name: Save and reopen TLV drawings, thumbnails and palettes
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tlv_roundtrip -- /v:minimal
+          if ($LASTEXITCODE) { throw 'TLV test build failed' }
+          Copy-Item toonz/build/Release/tlv_roundtrip.exe OTQt6/
+          ./OTQt6/tlv_roundtrip.exe

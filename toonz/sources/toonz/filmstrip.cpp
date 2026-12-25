@@ -1027,7 +1027,7 @@ void FilmstripFrames::drawFrameIcon(QPainter &p, const QRect &r, int index,
   }
 }
 
-void FilmstripFrames::enterEvent(QEvent *event) { getViewer(); }
+void FilmstripFrames::enterEvent(TEnterEvent *event) { getViewer(); }
 
 //-----------------------------------------------------------------------------
 

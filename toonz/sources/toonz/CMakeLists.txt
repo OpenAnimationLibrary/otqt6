@@ -42,7 +42,6 @@ set(MOC_HEADERS
     filebrowser.h
     filebrowsermodel.h
     filebrowserpopup.h
-    fileinfopopup.h
     filmstrip.h
     flipbook.h
     formatsettingspopups.h
@@ -186,7 +185,6 @@ set(HEADERS
     keyframedata.h
     keyframemover.h
     keyframeselection.h
-    kis_tablet_support_win8.h
     menubarcommandids.h
     moviegenerator.h
     scanlist.h
@@ -312,7 +310,6 @@ set(SOURCES
     soundtrackexport.cpp
     startuppopup.cpp
     subcameramanager.cpp
-    kis_tablet_support_win8.cpp
     timestretchpopup.cpp
     trackerpopup.cpp
     alignmentpane.cpp
@@ -447,14 +444,14 @@ if(BUILD_ENV_MSVC)
     set(RC_FILE toonz.rc)
 endif()
 
-qt5_add_resources(SOURCES ${RESOURCES})
+qt6_add_resources(SOURCES ${RESOURCES})
 
 if(BUILD_ENV_APPLE)
     #set_source_files_properties(${OBJCSOURCES} PROPERTIES LANGUAGE OBJCXX)
     set_source_files_properties(${OBJCSOURCES} PROPERTIES COMPILE_FLAGS "-x objective-c++")
 endif()
 
-qt5_wrap_cpp(SOURCES ${MOC_HEADERS})
+qt6_wrap_cpp(SOURCES ${MOC_HEADERS})
 
 if(BUILD_ENV_MSVC)
     add_executable(OpenToonz WIN32 ${HEADERS} ${SOURCES} ${OBJCSOURCES} ${RESOURCES} ${RC_FILE})
@@ -502,10 +499,6 @@ if (WITH_CANON)
     add_definitions(-DWITH_CANON)
 endif()
 
-if (WITH_WINTAB AND BUILD_TARGET_WIN AND (PLATFORM EQUAL 64))
-    add_definitions(-DWITH_WINTAB)
-endif()
-
 if(BUILD_ENV_APPLE)
     include_directories(../../sources/mousedragfilter)
     if(PLATFORM EQUAL 64)
@@ -528,14 +521,14 @@ if(BUILD_ENV_MSVC)
         target_compile_options(OpenToonz PRIVATE /EHsc) # Enable C++ Exceptions in Debug Mode.
     endif()
     if(PLATFORM EQUAL 64)
-        set(EXTRA_LIBS ${EXTRA_LIBS} Qt5::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
+        set(EXTRA_LIBS ${EXTRA_LIBS} Qt6::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
         if(WITH_CANON)
             set(EXTRA_LIBS ${EXTRA_LIBS} ${CANON_LIB})
         endif()
     endif()
     target_link_libraries(OpenToonz
-        Qt5::WinMain Qt5::Core Qt5::Gui Qt5::Network Qt5::OpenGL Qt5::Svg Qt5::Xml
-        Qt5::Script Qt5::Widgets Qt5::PrintSupport Qt5::Multimedia Qt5::UiTools
+        Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml
+        Qt6::Qml Qt6::Widgets Qt6::PrintSupport Qt6::Multimedia Qt6::UiTools
         ${GL_LIB} ${GLUT_LIB}
         ${EXTRA_LIBS} strmiids
         tnzcore tnzbase toonzlib colorfx tnzext image sound toonzqt tnztools tnzstdfx tfarm
@@ -549,7 +542,7 @@ elseif(BUILD_ENV_APPLE)
     set(EXTRA_LIBS ${EXTRA_LIBS} "$<TARGET_FILE:tnzstdfx>" "$<TARGET_FILE:tfarm>")
     set(X64ONLY_LIBS)
     if(PLATFORM EQUAL 64)
-        set(X64ONLY_LIBS ${X64ONLY_LIBS} Qt5::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
+        set(X64ONLY_LIBS ${X64ONLY_LIBS} Qt6::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
         if(WITH_CANON)
             set(X64ONLY_LIBS ${X64ONLY_LIBS} ${CANON_LIB})
         endif()
@@ -558,8 +551,8 @@ elseif(BUILD_ENV_APPLE)
     target_link_directories(OpenToonz PRIVATE ${MYPAINT_LIB_LIBRARY_DIRS})
 
     target_link_libraries(OpenToonz
-        Qt5::Core Qt5::Gui Qt5::Network Qt5::OpenGL Qt5::Svg Qt5::Xml
-        Qt5::Script Qt5::Widgets Qt5::PrintSupport Qt5::Multimedia Qt5::MultimediaWidgets Qt5::UiTools
+        Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml
+        Qt6::Qml Qt6::Widgets Qt6::PrintSupport Qt6::Multimedia Qt6::MultimediaWidgets Qt6::UiTools
         ${GL_LIB} ${GLUT_LIB}
         ${COCOA_LIB} ${EXTRA_LIBS} ${X64ONLY_LIBS} mousedragfilter
         ${MYPAINT_LIB_LIBRARIES}
@@ -586,16 +579,16 @@ elseif(BUILD_ENV_UNIXLIKE)
 
     set(EXTRA_LIBS ${EXTRA_LIBS} ${Boost_LIBRARIES} ${OPENBLAS_LIB} ${EXECINFO_LIBRARY})
     if(PLATFORM EQUAL 64)
-        set(EXTRA_LIBS ${EXTRA_LIBS} Qt5::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
+        set(EXTRA_LIBS ${EXTRA_LIBS} Qt6::SerialPort ${TURBOJPEG_LIB} ${OpenCV_LIBS})
     endif()
 
     if(BUILD_TARGET_WIN)
-        set(EXTRA_LIBS ${EXTRA_LIBS} Qt5::WinMain -lstrmiids -mwindows)
+        set(EXTRA_LIBS ${EXTRA_LIBS} -lstrmiids -mwindows)
     endif()
 
     target_link_libraries(
-        OpenToonz Qt5::Core Qt5::Gui Qt5::Network Qt5::OpenGL Qt5::Svg Qt5::Xml
-        Qt5::Script Qt5::Widgets Qt5::PrintSupport Qt5::Multimedia Qt5::UiTools
+        OpenToonz Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml
+        Qt6::Qml Qt6::Widgets Qt6::PrintSupport Qt6::Multimedia Qt6::UiTools
         ${GL_LIB} ${GLUT_LIB} ${GLU_LIB}
         ${EXTRA_LIBS}
     )
@@ -786,4 +779,13 @@ elseif(BUILD_ENV_UNIXLIKE AND NOT BUILD_TARGET_WIN)
         DESTINATION share/opentoonz
     )
 
+endif()
+
+# Check the startup translation unit without waiting for every DLL to link.
+if(BUILD_ENV_MSVC)
+    add_library(otqt6_startup OBJECT EXCLUDE_FROM_ALL main.cpp)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
+        set_property(TARGET otqt6_startup PROPERTY ${prop}
+                     "$<TARGET_PROPERTY:OpenToonz,${prop}>")
+    endforeach()
 endif()

@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "mainwindow.h"
 #include "convertlinestoareascommand.h"
 #include "customhelplink.h"
@@ -55,7 +56,7 @@
 #include <QStackedWidget>
 #include <QSettings>
 #include <QApplication>
-#include <QGLPixelBuffer>
+#include <QOpenGLContext>
 #include <QDebug>
 #include <QDesktopServices>
 #include <QButtonGroup>
@@ -63,9 +64,6 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QTimer>
-#ifdef _WIN32
-#include <QtPlatformHeaders/QWindowsWindowFunctions>
-#endif
 #include <docklayout.h>
 
 TEnv::IntVar ViewCameraToggleAction("ViewCameraToggleAction", 1);
@@ -98,6 +96,15 @@ TEnv::IntVar ShowBuildDateInTitle("ShowBuildDateInTitle", 1);
 
 //=============================================================================
 namespace {
+
+// QtOfflineGL renders into a framebuffer using a QOpenGLContext.
+bool canCreateOpenGLContext() {
+  static const bool available = [] {
+    QOpenGLContext context;
+    return context.create();
+  }();
+  return available;
+}
 //=============================================================================
 
 // layout file name may be overwritten by the argument
@@ -371,7 +378,7 @@ void Room::load(const TFilePath &fp, RoomLoadParams &params) {
 
     // Retrieve panel name
     QVariant name = m_settings->value("name");
-    if (name.canConvert(QVariant::String)) {
+    if (name.canConvert<QString>()) {
       // Allocate panel
       paneObjectName          = name.toString();
       std::string paneStrName = paneObjectName.toStdString();
@@ -1259,12 +1266,6 @@ void MainWindow::fullScreenWindow() {
     else
       showNormal();
   } else {
-#if defined(_WIN32)
-    // http://doc.qt.io/qt-5/windows-issues.html#fullscreen-opengl-based-windows
-    this->winId();
-    QWindowsWindowFunctions::setHasBorderInFullScreen(this->windowHandle(),
-                                                      true);
-#endif
     m_wasMaximized = isMaximized();
     this->showFullScreen();
   }
@@ -1734,7 +1735,7 @@ void MainWindow::onMenuCheckboxChanged() {
   else if (cm->getAction(MI_FieldGuide) == action)
     FieldGuideToggleAction = isChecked;
   else if (cm->getAction(MI_RasterizePli) == action) {
-    if (!QGLPixelBuffer::hasOpenGLPbuffers()) isChecked = 0;
+    if (!canCreateOpenGLContext()) isChecked = 0;
     RasterizePliToggleAction = isChecked;
   } else if (cm->getAction(MI_SafeArea) == action)
     SafeAreaToggleAction = isChecked;
@@ -2787,7 +2788,7 @@ void MainWindow::defineActions() {
   createToggle(MI_VectorGuidedDrawing, QT_TR_NOOP("Vector Guided Drawing"), "",
                Preferences::instance()->isGuidedDrawingEnabled(),
                MenuViewCommandType, "view_guided_drawing");
-  if (QGLPixelBuffer::hasOpenGLPbuffers())
+  if (canCreateOpenGLContext())
     createToggle(MI_RasterizePli, QT_TR_NOOP("&Visualize Vector As Raster"), "",
                  RasterizePliToggleAction ? 1 : 0, MenuViewCommandType,
                  "view_vector_as_raster");

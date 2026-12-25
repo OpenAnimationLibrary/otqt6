@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "sceneviewer.h"
 #include "sceneviewercontextmenu.h"
 

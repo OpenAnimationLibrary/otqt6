@@ -1,6 +1,7 @@
 
 
 // TnzCore includes
+#include <QActionGroup>
 #include "tconvert.h"
 #include "tgeometry.h"
 #include "tgl.h"

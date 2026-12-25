@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "toonzqt/addfxcontextmenu.h"
 
 // TnzQt includes

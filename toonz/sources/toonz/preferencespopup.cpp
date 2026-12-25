@@ -42,8 +42,6 @@
 #include "tools/toolhandle.h"
 #include "tools/toolcommandids.h"
 
-#include "kis_tablet_support_win8.h"
-
 // Qt includes
 #include <QHBoxLayout>
 #include <QComboBox>
@@ -1259,7 +1257,7 @@ void PreferencesPopup::insertFootNote(QGridLayout* layout) {
 QString PreferencesPopup::getUIString(PreferencesItemId id) {
   auto CtrlAltStr = []() {
     QString str =
-        QKeySequence(Qt::CTRL + Qt::ALT).toString(QKeySequence::NativeText);
+        QKeySequence(int(Qt::CTRL) | int(Qt::ALT)).toString(QKeySequence::NativeText);
     if (str.endsWith("+")) str.chop(1);
     return str;
   };
@@ -2733,11 +2731,6 @@ QWidget* PreferencesPopup::createVersionControlPage() {
 //-----------------------------------------------------------------------------
 
 QWidget* PreferencesPopup::createTouchTabletPage() {
-  bool winInkAvailable = false;
-#ifdef _WIN32
-  winInkAvailable = KisTabletSupportWin8::isAvailable();
-#endif
-
   QAction* touchAction =
       CommandManager::instance()->getAction(MI_TouchGestureControl);
   CheckBox* enableTouchGestures =
@@ -2749,13 +2742,7 @@ QWidget* PreferencesPopup::createTouchTabletPage() {
   setupLayout(lay);
 
   lay->addWidget(enableTouchGestures, 0, 0, 1, 2);
-  if (winInkAvailable) insertUI(winInkEnabled, lay);
-#ifdef WITH_WINTAB
-  insertUI(useQtNativeWinInk, lay);
-#endif
-
   lay->setRowStretch(lay->rowCount(), 1);
-  if (winInkAvailable) insertFootNote(lay);
   widget->setLayout(lay);
 
   connect(enableTouchGestures, &CheckBox::clicked, touchAction,
@@ -2784,7 +2771,7 @@ QWidget* PreferencesPopup::createAddonsPage() {
   QGroupBox* groupBox =
       new QGroupBox(tr("Windows Explorer Thumbnails (Shell Extension)"));
   QVBoxLayout* gbLayout = new QVBoxLayout(groupBox);
-  gbLayout->setMargin(10);
+  gbLayout->setContentsMargins(10, 10, 10, 10);
 
   QLabel* infoLabel =
       new QLabel(tr("Enable thumbnails for OpenToonz files (.tnz, .pli, .tlv) "

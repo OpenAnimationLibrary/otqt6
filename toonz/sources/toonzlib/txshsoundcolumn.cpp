@@ -13,8 +13,10 @@
 #include "tconvert.h"
 #include "toonz/preferences.h"
 
+#ifndef _WIN32
 #include <QAudioFormat>
 #include <QAudioDeviceInfo>
+#endif
 
 //=============================================================================
 

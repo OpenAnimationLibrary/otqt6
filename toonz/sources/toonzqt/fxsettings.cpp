@@ -1,5 +1,6 @@
 
 
+#include <QActionGroup>
 #include "toonzqt/fxsettings.h"
 #include "toonzqt/gutil.h"
 #include "toonzqt/keyframenavigator.h"
@@ -1147,8 +1148,8 @@ QSize ParamsPage::getPreferredSize() {
   const int pinColumnWidth = m_macroFxIndex >= 0 ? 20 : 0;
   return QSize(maxLabelWidth + maxWidgetWidth + pinColumnWidth +
                    m_mainLayout->horizontalSpacing() +
-                   2 * m_mainLayout->margin(),
-               fieldsHeight + 2 * m_mainLayout->margin() +
+                   m_mainLayout->contentsMargins().left() + m_mainLayout->contentsMargins().right(),
+               fieldsHeight + m_mainLayout->contentsMargins().top() + m_mainLayout->contentsMargins().bottom() +
                    31 /* spacing for the swatch */);
 }
 

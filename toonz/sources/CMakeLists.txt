@@ -107,7 +107,6 @@ option(WITH_SYSTEM_LZO "Use the system LZO library instead of 'thirdparty'" ${_i
 option(WITH_SYSTEM_SUPERLU "Use the system SuperLU library instead of 'thirdparty'" ${_init_SYSTEM_SUPERLU})
 option(WITH_CANON "Build with Canon DSLR support - Requires Canon SDK" OFF)
 option(WITH_TRANSLATION "Generate translation projects as well" ON)
-option(WITH_WINTAB "(Windows only) Build with customized Qt with WinTab support. https://github.com/shun-iwasawa/qt5/releases/tag/v5.15.2_wintab" OFF)
 
 # avoid using again
 option_defaults_clear()
@@ -169,7 +168,7 @@ message(STATUS "Thirdparty Library Search path:" ${THIRDPARTY_LIBS_HINTS})
 
 if(BUILD_ENV_MSVC)
     if(NOT DEFINED QT_PATH OR NOT EXISTS ${QT_PATH})
-        set(QT_PATH "C:/Qt/5.15.2/msvc2019${PLATFORM2}" CACHE PATH "Qt installation directory")
+        set(QT_PATH "C:/Qt/6.8.3/msvc2022${PLATFORM2}" CACHE PATH "Qt installation directory")
         if(NOT EXISTS ${QT_PATH})
             message(FATAL_ERROR "QT_PATH not found: ${QT_PATH}. Specify QT_PATH properly.")
         endif()
@@ -198,7 +197,7 @@ elseif(BUILD_ENV_APPLE)
         set(QT_PATH "${HOMEBREW_QT_PREFIX}/lib" CACHE PATH "Qt installation directory (from Homebrew)")
         message(STATUS "Auto-detected Qt path: ${QT_PATH}")
         set(QT_LIB_PATH "${QT_PATH}")
-        list(APPEND CMAKE_PREFIX_PATH "${HOMEBREW_QT_PREFIX}/lib/cmake/Qt5")  # More precise for find_package(Qt5)
+        list(APPEND CMAKE_PREFIX_PATH "${HOMEBREW_QT_PREFIX}/lib/cmake/Qt6")  # More precise for find_package(Qt6)
         # Conventional usage: if the QT_PATH is explicitly set
     else()
         set(QT_LIB_PATH "${QT_PATH}/")
@@ -245,7 +244,7 @@ elseif(BUILD_ENV_UNIXLIKE)
 
     set(CMAKE_CXX_STANDARD 17)
 
-    find_package(Qt5Widgets)
+    find_package(Qt6Widgets)
 
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     if (NOT (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"))
@@ -281,14 +280,16 @@ include_directories(
   )
 
 # Find the QtWidgets library
-find_package(Qt5 REQUIRED
+find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
     Gui
     Network
     OpenGL
     Svg
     Xml
-    Script
+    Qml
+    Core5Compat
+    OpenGLWidgets
     Widgets
     PrintSupport
     LinguistTools
@@ -298,15 +299,15 @@ find_package(Qt5 REQUIRED
     UiTools
   )
 
-if(NOT Qt5Core_FOUND)
-    message(FATAL_ERROR "Qt5Core not found check paths")
+if(NOT Qt6Core_FOUND)
+    message(FATAL_ERROR "Qt6Core not found check paths")
 endif()
-message(STATUS "Qt5 Modules: ${Qt5Core_VERSION}")
+message(STATUS "Qt6 Modules: ${Qt6Core_VERSION}")
 
-set(QT_MINIMUM_VERSION 5.5.0)
-if(Qt5Core_VERSION VERSION_LESS QT_MINIMUM_VERSION)
+set(QT_MINIMUM_VERSION 6.5.0)
+if(Qt6Core_VERSION VERSION_LESS QT_MINIMUM_VERSION)
     MESSAGE(FATAL_ERROR "Minimum supported Qt version: ${QT_MINIMUM_VERSION}.
-    Installed version: ${Qt5Core_VERSION}")
+    Installed version: ${Qt6Core_VERSION}")
 endif()
 unset(QT_MINIMUM_VERSION)
 
@@ -340,8 +341,8 @@ if(PLATFORM EQUAL 64)
     endif()
 endif()
 
-get_target_property(QtCore_location Qt5::Core LOCATION)
-get_target_property(QtWidget_location Qt5::Widgets LOCATION)
+get_target_property(QtCore_location Qt6::Core LOCATION)
+get_target_property(QtWidget_location Qt6::Widgets LOCATION)
 message(STATUS "Qt Core Location:" ${QtCore_location})
 
 macro(_find_toonz_library OUT_LIB_LIST IN_LIB_LIST)
@@ -692,7 +693,7 @@ if(WITH_TRANSLATION)
             )
         endforeach()
 
-        qt5_create_translation(message ${translation} ${ARGN})
+        qt6_create_translation(message ${translation} ${ARGN})
 
         add_custom_target("translate_update_${module}" DEPENDS ${message})
         set_target_properties("translate_update_${module}" PROPERTIES
@@ -723,7 +724,7 @@ if(WITH_TRANSLATION)
             if(EXISTS "${ts_file}")
                 add_custom_command(
                     TARGET "${module}" POST_BUILD 
-                    COMMAND ${Qt5_LRELEASE_EXECUTABLE} "${ts_file}" -qm "${qm_tmp_file}"
+                    COMMAND Qt6::lrelease "${ts_file}" -qm "${qm_tmp_file}"
                     COMMAND ${CMAKE_COMMAND} -E rename ${qm_tmp_file} ${qm_file}
                     DEPENDS "${ts_file}"
                     BYPRODUCTS "${qm_file}"
@@ -772,4 +773,10 @@ endif()
 
 if(BUILD_ENV_UNIXLIKE AND NOT BUILD_TARGET_WIN)
     add_subdirectory(xdg-data)
+endif()
+
+if(BUILD_ENV_MSVC)
+    add_executable(tlv_roundtrip EXCLUDE_FROM_ALL image/tests/tlv_roundtrip.cpp)
+    target_link_libraries(tlv_roundtrip PRIVATE image tnzcore Qt6::Widgets)
+    add_dependencies(tlv_roundtrip lzocompress lzodecompress)
 endif()

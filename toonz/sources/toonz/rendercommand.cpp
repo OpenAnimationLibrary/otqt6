@@ -52,6 +52,7 @@
 // Qt includes
 #include <QObject>
 #include <QDesktopServices>
+#include <QStandardPaths>
 #include <QUrl>
 #include <QRegularExpression>  // Added to replace QRegExp
 

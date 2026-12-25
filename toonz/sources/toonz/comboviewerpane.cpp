@@ -1,4 +1,5 @@
 // TnzQt includes
+#include <QActionGroup>
 #include "toonzqt/imageutils.h"
 // TnzTools includes
 #include "tools/tooloptions.h"

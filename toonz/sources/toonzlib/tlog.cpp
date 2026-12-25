@@ -72,16 +72,14 @@ void notify(LEVEL level, const std::string &msg) {
   GetModuleFileName(0, buf, _MAX_PATH);
 
   HANDLE handle =
-      RegisterEventSource(NULL,  // uses local computer
+      RegisterEventSourceA(NULL,  // uses local computer
                           TFilePath(buf).getName().c_str());  // source name
 
-  LPCTSTR lpszStrings[2];
-  TCHAR szMsg[256];
+  LPCSTR lpszStrings[2];
   DWORD dwErr = 1;
-  _stprintf(szMsg, TEXT("%s error: %d"), "appname", dwErr);
 
   lpszStrings[0] = lpszStrings[1] = msg.c_str();
-  ReportEvent(handle,                     // event log handle
+  ReportEventA(handle,                     // event log handle
               Level2WinEventType(level),  // event type
               0,                          // category zero
               dwErr,                      // event identifier

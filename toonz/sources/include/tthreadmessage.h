@@ -82,9 +82,9 @@ public:
 
 #else
 
-class DVAPI Mutex final : public QMutex {
+class DVAPI Mutex final : public QRecursiveMutex {
 public:
-  Mutex() : QMutex(QMutex::Recursive) {}
+  Mutex() = default;
 
 private:
   // not implemented
@@ -92,7 +92,7 @@ private:
   Mutex &operator=(const Mutex &);
 };
 
-typedef QMutexLocker MutexLocker;
+using MutexLocker = QMutexLocker<QRecursiveMutex>;
 
 #endif
 

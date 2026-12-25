@@ -211,9 +211,7 @@ public:
   TMeshImageP() {}
   TMeshImageP(TMeshImage *image) : DerivedSmartPointer(image) {}
   TMeshImageP(TImageP image) : DerivedSmartPointer(image) {}
-#if !defined(_WIN32)
   TMeshImageP(TImage *image) : DerivedSmartPointer(TImageP(image)) {}
-#endif
   operator TImageP() { return TImageP(m_pointer); }
 };
 
