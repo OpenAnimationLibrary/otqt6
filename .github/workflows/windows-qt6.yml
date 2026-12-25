@@ -177,3 +177,11 @@ jobs:
             }
             if (!$app.HasExited) { $app.Kill($true) }
           }
+
+      - name: Save and reopen TLV drawings, thumbnails and palettes
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tlv_roundtrip -- /v:minimal
+          if ($LASTEXITCODE) { throw 'TLV test build failed' }
+          Copy-Item toonz/build/Release/tlv_roundtrip.exe OTQt6/
+          ./OTQt6/tlv_roundtrip.exe
