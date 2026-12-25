@@ -330,10 +330,10 @@ void ShaderInterface::loadData(TIStream &is) {
 
         is.closeChild();
       } else if (tagName == l_names[CONCEPT]) {
-        ParameterConcept concept;
-        is >> concept;
+        ParameterConcept parameterConcept;
+        is >> parameterConcept;
 
-        m_parConcepts.push_back(concept);
+        m_parConcepts.push_back(parameterConcept);
 
         is.closeChild();
       } else
