@@ -1,0 +1,370 @@
+name: OTQt6 Alpha 3
+on:
+  push:
+    branches: ['release/otqt6-alpha-3']
+    paths: ['.github/workflows/otqt6-alpha-3.yml']
+env:
+  SOURCE_SHA: '5de4590038c02c637527685295500e8902a12a90'
+  TAG: 'v0.1.0-alpha.3'
+  ZIP_NAME: OTQt6-Alpha-3-Windows-x64.zip
+permissions:
+  contents: read
+concurrency:
+  group: publish-otqt6-alpha-3
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      WITH_OPENEXR: 'ON'
+      # Visual Studio related variables
+      MSVCVERSION: "Visual Studio 17 2022"  # Visual Studio version
+
+      # VFX Reference Platform CY2027. Only Boost headers are used on Windows.
+      BOOST_VERSION: "1.91.0"
+      BOOST_ROOT: C:\local\boost_1_91_0
+      BOOST_SHA256: 9446c37fd86fecd95254ebe5d368a66ef9b09cec4592b2746979076657e24e65
+
+      # OpenCV-related variables
+      OPENCV_VERSION: "4.13.0"              # OpenCV version
+      OpenCV_DIR: C:\tools\opencv\build     # Path to OpenCV
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify the selected source revision
+        run: |
+          if ((git rev-parse HEAD) -ne $env:SOURCE_SHA) { throw 'Unexpected revision' }
+
+      # Cache OpenCV and Boost libraries
+      - name: Cache OpenCV and Boost
+        id: cache-deps
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            C:\tools\opencv
+            ${{ env.BOOST_ROOT }}
+          key: ${{ runner.os }}-opencv-boost-${{ env.OPENCV_VERSION }}-boost-${{ env.BOOST_VERSION }}
+
+      - name: Install OpenCV and Boost if cache is missing
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          choco install opencv --version=$env:OPENCV_VERSION -y
+          if ($LASTEXITCODE) { throw 'OpenCV installation failed' }
+
+          $folder = Split-Path $env:BOOST_ROOT -Leaf
+          $archive = Join-Path $env:RUNNER_TEMP "$folder.7z"
+          curl.exe -fsSL --retry 3 -o $archive "https://archives.boost.io/release/$env:BOOST_VERSION/source/$folder.7z"
+          if ($LASTEXITCODE -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:BOOST_SHA256) {
+            throw 'Boost download or SHA256 verification failed'
+          }
+          7z x -y $archive "-o$(Split-Path $env:BOOST_ROOT)" "$folder\boost\*"
+          if ($LASTEXITCODE -or !(Test-Path "$env:BOOST_ROOT\boost\version.hpp")) {
+            throw 'Boost header extraction failed'
+          }
+
+      - name: Cache installed dependencies before compilation
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            C:\tools\opencv
+            ${{ env.BOOST_ROOT }}
+          key: ${{ steps.cache-deps.outputs.cache-primary-key }}
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          modules: 'qt5compat qtmultimedia qtserialport'
+          cache: true
+
+      - name: Install third-party prebuilt libs (LFS workaround)
+        run: |
+          @echo on
+          curl -fsSL -o thirdparty-libs.zip https://github.com/andeon/opentoonz-thirdparty-libs/releases/download/prebuilt-libs-v1/thirdparty-libs.zip
+          7z x -y thirdparty-libs.zip
+        shell: cmd
+
+      # Add msbuild to PATH for build process
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      # CMake configuration step
+      - name: CMake configuration
+        run: |
+          @echo on
+          cd thirdparty
+          copy /Y tiff-4.0.3\libtiff\tif_config.vc.h tiff-4.0.3\libtiff\tif_config.h
+          copy /Y tiff-4.0.3\libtiff\tiffconf.vc.h tiff-4.0.3\libtiff\tiffconf.h
+          copy /Y libpng-1.6.21\scripts\pnglibconf.h.prebuilt libpng-1.6.21\pnglibconf.h
+
+          cd ..
+          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%" -DWITH_OPENEXR=%WITH_OPENEXR% -DWITH_WINTAB=ON
+        shell: cmd
+      - name: Build and verify Toonz Raster compression helpers
+        run: |
+          cmake --build toonz/build --config Release --target lzocompress lzodecompress -- /v:minimal
+          if ($LASTEXITCODE) { throw 'LZO build failed' }
+          New-Item -ItemType Directory -Path OTQt6
+          Copy-Item toonz/build/Release/lzocompress.exe, toonz/build/Release/lzodecompress.exe OTQt6/
+          @'
+          import pathlib, subprocess
+          folder = pathlib.Path("OTQt6").resolve()
+          def run(tool, data, *sizes):
+              return subprocess.run([folder / tool, *map(str, sizes)], input=data,
+                                    stdout=subprocess.PIPE, check=True, timeout=30).stdout
+          pixels = bytes(range(256)) * 4096
+          packed = run("lzocompress.exe", pixels, len(pixels))
+          restored = run("lzodecompress.exe", packed, len(pixels), len(packed))
+          if restored != pixels:
+              raise RuntimeError("LZO round trip changed raster bytes")
+          print("LZO round trip passed", len(restored), "bytes")
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'LZO round trip failed' }
+
+      - name: Check tablet selection with the installed Qt 6.8.3 kit
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tablet_input_test tablet_public_test -- /v:minimal
+          if ($LASTEXITCODE) { throw 'Tablet input test build failed' }
+          ./toonz/build/Release/tablet_input_test.exe --require-selector
+          if ($LASTEXITCODE) { throw 'Tablet input test failed' }
+          ./toonz/build/Release/tablet_public_test.exe --public-only
+          if ($LASTEXITCODE) { throw 'Public Qt fallback test failed' }
+
+      - name: Reload recent files from INI on Windows
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target recent_files_test -- /v:minimal
+          if ($LASTEXITCODE) { throw 'Recent files test build failed' }
+          ./toonz/build/Release/recent_files_test.exe
+          if ($LASTEXITCODE) { throw 'Recent files test failed' }
+
+      - name: Compile main.cpp with OpenToonz settings
+        run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
+      - name: Compile OpenToonz
+        run: cmake --build toonz/build --config Release --target OpenToonz --parallel 3 -- /v:minimal /clp:ErrorsOnly
+
+      - name: Stage portable Qt6 drawing build
+        shell: pwsh
+        run: |
+          $dest = Get-Item OTQt6
+          Copy-Item toonz/build/Release/*.dll, toonz/build/Release/OpenToonz.exe $dest
+          Copy-Item thirdparty/glut/3.7.6/lib/glut64.dll, thirdparty/glew/glew-1.9.0/bin/64bit/glew32.dll $dest
+          foreach ($dll in 'libiconv-2','libintl-8','libjson-c-2','libmypaint-1-4-0') {
+            Copy-Item "thirdparty/libmypaint/dist/64/$dll.dll" $dest
+          }
+          Copy-Item "$env:OpenCV_DIR/x64/vc16/bin/opencv_world4130.dll" $dest
+          $binaries = Get-ChildItem toonz/build/Release -File | Where-Object Extension -In '.exe','.dll'
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --dir $dest.FullName $binaries.FullName
+          if ($LASTEXITCODE) { throw 'Qt deployment failed' }
+          foreach ($file in 'OpenToonz.exe','lzocompress.exe','lzodecompress.exe','Qt6Core.dll','Qt6Widgets.dll','platforms/qwindows.dll') {
+            if (!(Test-Path "OTQt6/$file")) { throw "Missing $file" }
+          }
+          Copy-Item stuff OTQt6/portablestuff -Recurse
+          if ($env:WITH_OPENEXR -eq 'ON') {
+            $deps = 'toonz/build/_deps'
+            $licenses = New-Item -ItemType Directory -Path OTQt6/licenses -Force
+            Copy-Item "$deps/imath-src/LICENSE.md" "$licenses/Imath.md"
+            Copy-Item "$deps/openexr-src/LICENSE.md" "$licenses/OpenEXR.md"
+            Copy-Item "$deps/openexr-src/PATENTS" "$licenses/OpenEXR-PATENTS.txt"
+            Copy-Item "$deps/openexr-src/external/deflate/COPYING" "$licenses/libdeflate.txt"
+            Copy-Item "$deps/openexr-src/external/OpenJPH/LICENSE" "$licenses/OpenJPH.txt"
+            Copy-Item "$deps/openexr-src/external/zstd/LICENSE" "$licenses/zstd.txt"
+          }
+
+      - name: Assemble the portable alpha and verify its contents
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE.txt OTQt6/
+          @'
+          OTQt6 Alpha 3 for Windows x64
+          ============================
+          Extract the ZIP to a new writable folder. Keep portablestuff beside
+          OpenToonz.exe and launch OpenToonz.exe. Use copies of scenes and images.
+
+          Save one scene, exit and relaunch. File > Open Recent Scene File
+          should list the complete path once. Reopen it from that menu.
+          Repeat with multiple scenes, a level and a Flipbook image.
+
+          In Preferences > Touch/Tablet Settings, choose Automatic, Windows Ink
+          or WinTab and restart. Try individual taps, pressure ramps and eraser
+          input. The panel reports the WinTab context and last pen source.
+
+          Test a legacy RGBA EXR from OpenToonz and check the colors and alpha.
+          Render a flat RGBA half-float EXR with ZIP or PIZ and reopen the image.
+          Try tiles and ZSTD separately. Older readers may not understand ZSTD.
+
+          Built from OpenAnimationLibrary/otqt6 at 5de4590038c02c637527685295500e8902a12a90
+          Qt 6.8.3 with Core5Compat, C++20, Boost 1.91.0, OpenEXR 3.5.5, Imath 3.2.3.
+          See LICENSE.txt, portablestuff/doc/LICENSE and licenses for notices.
+          This build uses dynamically linked Qt 6.8.3 libraries.
+          Qt sources are available at https://download.qt.io/archive/qt/6.8/6.8.3/
+
+          Please include your Windows version, display scaling, tablet model,
+          driver settings and reproduction steps in reports at
+          https://github.com/OpenAnimationLibrary/otqt6/issues
+          '@ | Set-Content -Encoding utf8 OTQt6/README-Alpha-3.txt
+          @'
+          import hashlib, os, pathlib, zipfile
+          root = pathlib.Path("OTQt6")
+          archive = pathlib.Path(os.environ["ZIP_NAME"])
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  z.write(p, p.as_posix())
+          with zipfile.ZipFile(archive) as z:
+              if z.testzip() is not None:
+                  raise RuntimeError("Archive integrity failure")
+              names = set(z.namelist())
+              for file in ("OpenToonz.exe", "lzocompress.exe", "lzodecompress.exe",
+                           "platforms/qwindows.dll", "Qt6Widgets.dll", "Qt6Core.dll",
+                           "Qt6Qml.dll", "Qt6Gui.dll", "LICENSE.txt", "README-Alpha-3.txt",
+                           "licenses/Imath.md", "licenses/OpenEXR.md", "licenses/OpenEXR-PATENTS.txt",
+                           "licenses/libdeflate.txt", "licenses/OpenJPH.txt", "licenses/zstd.txt", "portablestuff/doc/LICENSE/LICENSE_qt.txt"):
+                  if "OTQt6/" + file not in names:
+                      raise RuntimeError("Missing " + file)
+              forbidden = {"opengl32.dll", "tlv_roundtrip.exe", "tiio_exr_test.exe",
+                           "tablet_input_test.exe", "tablet_public_test.exe", "recent_files_test.exe"}
+              if any(pathlib.PurePosixPath(n).name.lower() in forbidden for n in names):
+                  raise RuntimeError("Unexpected test-only files")
+              z.extractall("smoke")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          print(digest, archive.name)
+          pathlib.Path(str(archive) + ".sha256").write_text(digest + "  " + archive.name + "\n", encoding="ascii")
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'Archive verification failed' }
+
+      - name: Trace portable startup on Windows with software OpenGL
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $env:OTQT6_TRACE_STARTUP = '1'
+          $env:OTQT6_STARTUP_LOG = Join-Path $env:RUNNER_TEMP 'startup.log'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $dir = (Resolve-Path smoke/OTQt6).Path
+          # The hosted runner lacks a usable desktop GL driver. Keep the
+          # application and Qt on the same GL implementation for this test.
+          # Only change the extracted test copy.
+          Copy-Item "$dir/opengl32sw.dll" "$dir/opengl32.dll"
+          $app = Start-Process "$dir\OpenToonz.exe" -WorkingDirectory $dir -PassThru
+          try {
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($app.HasExited) { throw "Exited during startup with code $($app.ExitCode)" }
+              if ((Test-Path $env:OTQT6_STARTUP_LOG) -and
+                  (Select-String -Quiet -Path $env:OTQT6_STARTUP_LOG -SimpleMatch 'Event loop active')) {
+                Write-Host 'Portable application reached its event loop.'
+                return
+              }
+              Start-Sleep -Seconds 1
+            }
+            throw 'Event loop checkpoint not reached in 90 seconds'
+          } finally {
+            if (Test-Path $env:OTQT6_STARTUP_LOG) { Get-Content $env:OTQT6_STARTUP_LOG }
+            if ($app.HasExited) {
+              Get-ChildItem "$env:LOCALAPPDATA/OpenToonz" -Filter 'Crash*.log' -Recurse -ErrorAction SilentlyContinue |
+                ForEach-Object { Get-Content $_.FullName | Select-String 'Crash Reason|GPU |OpenGL|^ *[0-9]+>' }
+            }
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
+
+      - name: Save and reopen TLV drawings, thumbnails and palettes
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tlv_roundtrip -- /v:minimal
+          if ($LASTEXITCODE) { throw 'TLV test build failed' }
+          Copy-Item toonz/build/Release/tlv_roundtrip.exe smoke/OTQt6/
+          ./smoke/OTQt6/tlv_roundtrip.exe
+
+      - name: Verify the tablet selector with the packaged Windows plugin
+        shell: pwsh
+        run: |
+          Copy-Item toonz/build/Release/tablet_input_test.exe smoke/OTQt6/
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+          ./smoke/OTQt6/tablet_input_test.exe --require-selector
+          if ($LASTEXITCODE) { throw 'Packaged tablet selector unavailable' }
+
+      - name: Round-trip OpenEXR images through the registered reader and writer
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tiio_exr_test -- /v:minimal
+          if ($LASTEXITCODE) { throw 'OpenEXR test build failed' }
+          Copy-Item toonz/build/Release/tiio_exr_test.exe smoke/OTQt6/
+          ./smoke/OTQt6/tiio_exr_test.exe
+          if ($LASTEXITCODE) { throw 'Packaged OpenEXR test failed' }
+
+      - name: Save the verified release archive
+        uses: actions/upload-artifact@v6
+        with:
+          name: alpha-3
+          path: |
+            OTQt6-Alpha-3-Windows-x64.zip
+            OTQt6-Alpha-3-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.repository == 'OpenAnimationLibrary/otqt6' && github.ref == 'refs/heads/release/otqt6-alpha-3'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: alpha-3
+      - name: Publish the tested build as a GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: |
+          $zip = $env:ZIP_NAME
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content "$zip.sha256" -Raw).Trim() -cne "$hash  $zip") { throw 'Digest mismatch' }
+          @'
+          **Windows x64 portable testing build** · Qt 6.8.3 · C++20 · Boost 1.91.0 · OpenEXR 3.5.5 · Imath 3.2.3
+
+          Download **OTQt6-Alpha-3-Windows-x64.zip**, extract it into a fresh writable folder and launch **OTQt6/OpenToonz.exe**. Keep **portablestuff** beside the executable. Use copies of your projects.
+
+          ### Recent files
+
+          Save one scene in a fresh profile, exit and relaunch. **File → Open Recent Scene File** should show one complete path. Reopen it from the menu and check its project. Repeat with two scenes, a level and a Flipbook image.
+
+          This build can recover intact paths saved as individual characters. If an older build already dropped part of a path, reopen that file manually to add it back to the list.
+
+          ### Tablet input
+
+          Open **Preferences → Touch/Tablet Settings → Tablet Input**. Start with **Automatic** and compare **Windows Ink** and **WinTab**, restarting after each change. Keep the driver settings fixed for the first comparison. Check the reported pen source and WinTab status separately.
+
+          Try ten taps without dragging on vector, Toonz raster and raster levels. Check for ten marks with one undo per tap. Compare pressure, eraser, barrel buttons and display scaling. Save, close and reopen.
+
+          ### OpenEXR
+
+          This alpha enables the optional OpenEXR backend. Ordinary builds still default to TinyEXR.
+
+          - Open an older RGBA EXR from OpenToonz and check the colors and transparency.
+          - Render a flat half-float or float EXR. Try scanlines and tiles, then reopen the image. Use ZIP or PIZ for interchange with OT-master.
+          - Try ZSTD separately with compatible readers. This build does not add Deep EXR, AOVs or new level types.
+
+          ### Checks and feedback
+
+          The Windows build passed recent-file INI tests, ZIP integrity, portable startup with software OpenGL, tablet selector and fallback checks, LZO compression, TLV save/reopen and EXR image tests including legacy RGBA. Physical tablet input and hardware OpenGL need hands-on testing. Please include device, driver, display scale, file settings and reproduction steps in [reports](https://github.com/OpenAnimationLibrary/otqt6/issues).
+
+          [Recent files #6](https://github.com/OpenAnimationLibrary/otqt6/pull/6) · [Tablet input #5](https://github.com/OpenAnimationLibrary/otqt6/pull/5) · [CY2027 dependencies #3](https://github.com/OpenAnimationLibrary/otqt6/pull/3) · [EXR support #4](https://github.com/OpenAnimationLibrary/otqt6/pull/4)
+
+          [Source revision](https://github.com/OpenAnimationLibrary/otqt6/commit/5de4590038c02c637527685295500e8902a12a90) · [Build workflow](https://github.com/OpenAnimationLibrary/otqt6/blob/release/otqt6-alpha-3/.github/workflows/otqt6-alpha-3.yml)
+          '@ | Set-Content -Encoding utf8 notes.md
+          Add-Content notes.md "`nWindows ZIP SHA-256 is $hash"
+          gh release create $env:TAG $zip "$zip.sha256" --title "OTQt6 Alpha 3 (Windows x64)" --target $env:SOURCE_SHA --prerelease --latest=false --notes-file notes.md
+          if ($LASTEXITCODE) { throw 'Release creation failed' }
+          gh release view $env:TAG --json tagName,isPrerelease,assets,url
