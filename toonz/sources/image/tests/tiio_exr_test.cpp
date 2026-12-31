@@ -14,6 +14,7 @@
 #include <OpenEXR/ImfOutputFile.h>
 
 #include <QApplication>
+#include <QByteArray>
 
 #include <chrono>
 #include <cmath>
@@ -141,6 +142,36 @@ void roundTrip(const std::wstring &bitsPerPixel,
   }
 }
 
+void readUpstreamRgba() {
+  // 1x1 RGBA half written with OT-master's tiio_exr.cpp (None, scanline).
+  // Keep this fixture independent of the selected backend's writer.
+  const QByteArray data = QByteArray::fromBase64(
+      "di8xAQIAAABjaGFubmVscwBjaGxpc3QASQAAAEIAAQAAAAAAAAABAAAAAQAAAEcAAQAA"
+      "AAAAAAABAAAAAQAAAFIAAQAAAAAAAAABAAAAAQAAAEEAAQAAAAAAAAABAAAAAQAAAABj"
+      "b21wcmVzc2lvbgBjb21wcmVzc2lvbgABAAAAAGRhdGFXaW5kb3cAYm94MmkAEAAAAAAA"
+      "AAAAAAAAAAAAAAAAAABkaXNwbGF5V2luZG93AGJveDJpABAAAAAAAAAAAAAAAAAAAAAA"
+      "AAAAbGluZU9yZGVyAGxpbmVPcmRlcgABAAAAAHBpeGVsQXNwZWN0UmF0aW8AZmxvYXQA"
+      "BAAAAAAAgD9zY3JlZW5XaW5kb3dDZW50ZXIAdjJmAAgAAAAAAAAAAAAAAHNjcmVlbldp"
+      "bmRvd1dpZHRoAGZsb2F0AAQAAAAAAIA/AFMBAAAAAAAAAAAAAAgAAAAAtAA4AD0AOg==");
+  TemporaryExr temporary;
+  std::unique_ptr<FILE, int (*)(FILE *)> file(
+      std::fopen(temporary.path().string().c_str(), "w+b"), std::fclose);
+  require(file != nullptr, "Could not create legacy RGBA fixture");
+  const size_t size = static_cast<size_t>(data.size());
+  require(std::fwrite(data.constData(), 1, size, file.get()) == size,
+          "Could not write legacy RGBA fixture");
+  std::rewind(file.get());
+  std::unique_ptr<Tiio::Reader> reader(Tiio::makeReader("exr"));
+  require(reader != nullptr, "EXR reader is not registered");
+  reader->setColorSpaceGamma(1.0);
+  reader->open(file.get());
+  TPixelF pixel;
+  reader->readLine(reinterpret_cast<float *>(&pixel), 0, 0, 1);
+  require(pixel.r == 1.25f && pixel.g == 0.5f && pixel.b == -0.25f &&
+              pixel.m == 0.75f,
+          "OT-master TinyEXR RGBA channel order changed");
+}
+
 void readZstdGrayscale() {
   TemporaryExr temporary;
   const std::string path = temporary.path().string();
@@ -207,6 +238,7 @@ int main(int argc, char **argv) {
               true);
     roundTrip(L"128(RGBA)_F", L"ZSTD", L"Store Image as Scanlines", 1e-6f,
               true);
+    readUpstreamRgba();
     readZstdGrayscale();
     std::cout << "OpenEXR image I/O tests passed\n";
     return 0;

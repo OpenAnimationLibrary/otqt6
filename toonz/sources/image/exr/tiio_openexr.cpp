@@ -104,6 +104,34 @@ void seekFile(FILE *file, std::int64_t offset, int origin) {
   if (result != 0) throw fileError("File seek");
 }
 
+// The upstream TinyEXR writer emits a scanline v2 file with matching B,G,R,A
+// header and pixel order. OpenEXR sorts the channel list to A,B,G,R before
+// decoding. Check just this writer's fixed first attribute before that happens.
+bool hasLegacyBgraOrder(FILE *file) {
+  constexpr char prefix[] = "\x02\0\0\0channels\0chlist\0\x49\0\0\0";
+  constexpr size_t first = 4 + sizeof(prefix) - 1;  // skip file magic
+  constexpr size_t stride = 18;  // single-letter name and 16-byte descriptor
+  unsigned char header[first + 4 * stride + 1];
+  const size_t count = std::fread(header, 1, sizeof(header), file);
+  seekFile(file, 0, SEEK_SET);
+  if (count != sizeof(header) || header[sizeof(header) - 1] != 0 ||
+      std::memcmp(header + 4, prefix, sizeof(prefix) - 1) != 0)
+    return false;
+
+  const unsigned char type = header[first + 2];
+  if (type != Exr::HALF && type != Exr::FLOAT) return false;
+  // NUL, little-endian pixel type, pLinear/reserved and unit x/y sampling.
+  const unsigned char descriptor[] = {0, type, 0, 0, 0, 0, 0, 0, 0,
+                                      1, 0,    0, 0, 1, 0, 0, 0};
+  for (size_t i = 0; i < 4; ++i) {
+    const auto *entry = header + first + i * stride;
+    if (entry[0] != "BGRA"[i] ||
+        std::memcmp(entry + 1, descriptor, sizeof(descriptor)) != 0)
+      return false;
+  }
+  return true;
+}
+
 class FileInputStream final : public Exr::IStream {
   FILE *m_file;
   std::int64_t m_size;
@@ -207,6 +235,7 @@ const size_t MaxReadPixelCount = size_t(1) << 28;
 class ExrReader final : public Tiio::Reader {
   std::vector<float> m_rgbaBuf;
   int m_row;
+  bool m_legacyBgra = false;
   std::unique_ptr<FileInputStream> m_stream;
   std::unique_ptr<Exr::InputFile> m_input;
   float m_colorSpaceGamma;
@@ -239,6 +268,7 @@ void ExrReader::open(FILE *file) {
     m_rgbaBuf.clear();
     m_row = 0;
     seekFile(file, 0, SEEK_SET);
+    m_legacyBgra = hasLegacyBgraOrder(file);
     m_stream = std::make_unique<FileInputStream>(file);
     m_input  = std::make_unique<Exr::InputFile>(*m_stream);
 
@@ -328,15 +358,15 @@ void ExrReader::loadImage() {
 
       const size_t xStride = 4 * sizeof(float);
       const size_t yStride = static_cast<size_t>(m_info.m_lx) * xStride;
-      frameBuffer.insert("R", Exr::Slice::Make(Exr::FLOAT, m_rgbaBuf.data(),
-                                               dataWindow, xStride, yStride));
-      frameBuffer.insert("G", Exr::Slice::Make(Exr::FLOAT, m_rgbaBuf.data() + 1,
-                                               dataWindow, xStride, yStride));
-      frameBuffer.insert("B", Exr::Slice::Make(Exr::FLOAT, m_rgbaBuf.data() + 2,
-                                               dataWindow, xStride, yStride));
-      frameBuffer.insert(
-          "A", Exr::Slice::Make(Exr::FLOAT, m_rgbaBuf.data() + 3, dataWindow,
-                                xStride, yStride, 1, 1, 1.0));
+      // With legacy BGRA storage OpenEXR labels the four planes A,B,G,R.
+      // Bind those planes directly to the correct RGBA offsets in one pass.
+      const char *names = m_legacyBgra ? "GBAR" : "RGBA";
+      for (size_t i = 0; i < 4; ++i) {
+        frameBuffer.insert(
+            std::string(1, names[i]),
+            Exr::Slice::Make(Exr::FLOAT, m_rgbaBuf.data() + i, dataWindow,
+                             xStride, yStride, 1, 1, i == 3 ? 1.0 : 0.0));
+      }
       m_input->setFrameBuffer(frameBuffer);
       m_input->readPixels(dataWindow.min.y, dataWindow.max.y);
     }
