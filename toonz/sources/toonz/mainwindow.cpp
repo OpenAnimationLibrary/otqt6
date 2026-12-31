@@ -2,6 +2,7 @@
 
 #include <QActionGroup>
 #include "mainwindow.h"
+#include "recentfilesettings.h"
 #include "convertlinestoareascommand.h"
 #include "customhelplink.h"
 
@@ -3901,7 +3902,7 @@ void RecentFiles::addFilePath(QString path, FileType fileType,
     }
   files.insert(0, path);
   if (fileType == Scene) m_recentSceneProjects.insert(0, projectName);
-  int maxSize = 10;
+  constexpr int maxSize = RecentFileSettings::MaxFiles;
   if (files.size() > maxSize) {
     files.removeAt(maxSize);
     if (fileType == Scene) m_recentSceneProjects.removeAt(maxSize);
@@ -3985,57 +3986,18 @@ void RecentFiles::clearRecentFilesList(FileType fileType) {
 void RecentFiles::loadRecentFiles() {
   TFilePath fp = ToonzFolder::getMyModuleDir() + TFilePath("RecentFiles.ini");
   QSettings settings(toQString(fp), QSettings::IniFormat);
-  int i;
 
-  QList<QVariant> scenes = settings.value(QString("Scenes")).toList();
-  if (!scenes.isEmpty()) {
-    for (i = 0; i < scenes.size(); i++)
-      m_recentScenes.append(scenes.at(i).toString());
-  } else {
-    QString scene = settings.value(QString("Scenes")).toString();
-    if (!scene.isEmpty()) m_recentScenes.append(scene);
-  }
-
-  // Load scene's projects info. This is for display purposes only. For
-  // backwards compatibility it is stored and maintained separately.
-  QList<QVariant> sceneProjects =
-      settings.value(QString("SceneProjects")).toList();
-  if (!sceneProjects.isEmpty()) {
-    for (i = 0; i < sceneProjects.size(); i++)
-      m_recentSceneProjects.append(sceneProjects.at(i).toString());
-  } else {
-    QString sceneProject = settings.value(QString("SceneProjects")).toString();
-    if (!sceneProject.isEmpty()) m_recentSceneProjects.append(sceneProject);
-  }
-  // Should be 1-to-1. If we're short, append projects list with "-".
-  while (m_recentSceneProjects.size() < m_recentScenes.size())
-    m_recentSceneProjects.append("-");
-
-  QList<QVariant> levels = settings.value(QString("Levels")).toList();
-  if (!levels.isEmpty()) {
-    for (i = 0; i < levels.size(); i++) {
-      QString path = levels.at(i).toString();
+  m_recentScenes =
+      RecentFileSettings::readPaths(settings, "Scenes", &m_recentSceneProjects);
+  m_recentLevels = RecentFileSettings::readPaths(settings, "Levels");
 #ifdef x64
-      if (path.endsWith(".mov") || path.endsWith(".3gp") ||
-          path.endsWith(".pct") || path.endsWith(".pict"))
-        continue;
+  m_recentLevels.removeIf([](const QString &path) {
+    return path.endsWith(".mov") || path.endsWith(".3gp") ||
+           path.endsWith(".pct") || path.endsWith(".pict");
+  });
 #endif
-      m_recentLevels.append(path);
-    }
-  } else {
-    QString level = settings.value(QString("Levels")).toString();
-    if (!level.isEmpty()) m_recentLevels.append(level);
-  }
-
-  QList<QVariant> flipImages =
-      settings.value(QString("FlipbookImages")).toList();
-  if (!flipImages.isEmpty()) {
-    for (i = 0; i < flipImages.size(); i++)
-      m_recentFlipbookImages.append(flipImages.at(i).toString());
-  } else {
-    QString flipImage = settings.value(QString("FlipbookImages")).toString();
-    if (!flipImage.isEmpty()) m_recentFlipbookImages.append(flipImage);
-  }
+  m_recentFlipbookImages =
+      RecentFileSettings::readPaths(settings, "FlipbookImages");
 
   refreshRecentFilesMenu(Scene);
   refreshRecentFilesMenu(Level);
