@@ -492,6 +492,9 @@ if(BUILD_TARGET_WIN)
     target_link_libraries(tablet_input_test PRIVATE otqt6_tablet Qt6::Gui)
     add_executable(tablet_public_test EXCLUDE_FROM_ALL tests/windowstablet_test.cpp windowstablet.cpp)
     target_link_libraries(tablet_public_test PRIVATE Qt6::Gui)
+
+    add_executable(recent_files_test EXCLUDE_FROM_ALL tests/recentfiles_test.cpp)
+    target_link_libraries(recent_files_test PRIVATE Qt6::Core)
 endif()
 
 if(WITH_TRANSLATION)
