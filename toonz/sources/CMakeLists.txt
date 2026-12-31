@@ -277,8 +277,13 @@ include_directories(
     include
   )
 
-# Find the QtWidgets library
-find_package(Qt6 6.5 REQUIRED COMPONENTS
+# OTQt6 targets the Windows release of the VFX Reference Platform.
+if(BUILD_ENV_MSVC)
+    set(QT_MINIMUM_VERSION 6.8)
+else()
+    set(QT_MINIMUM_VERSION 6.5)
+endif()
+find_package(Qt6 ${QT_MINIMUM_VERSION} REQUIRED COMPONENTS
     Core
     Gui
     Network
@@ -302,10 +307,8 @@ if(NOT Qt6Core_FOUND)
 endif()
 message(STATUS "Qt6 Modules: ${Qt6Core_VERSION}")
 
-set(QT_MINIMUM_VERSION 6.5.0)
-if(Qt6Core_VERSION VERSION_LESS QT_MINIMUM_VERSION)
-    MESSAGE(FATAL_ERROR "Minimum supported Qt version: ${QT_MINIMUM_VERSION}.
-    Installed version: ${Qt6Core_VERSION}")
+if(BUILD_ENV_MSVC AND NOT Qt6Core_VERSION MATCHES "^6[.]8[.]")
+    message(FATAL_ERROR "OTQt6 CY2027 requires Qt 6.8.x. Found ${Qt6Core_VERSION} in ${Qt6Core_DIR}.")
 endif()
 unset(QT_MINIMUM_VERSION)
 
@@ -580,7 +583,9 @@ include_directories(
     ${PNG_INCLUDE_DIRS}
   )
 
-if(BUILD_ENV_MSVC OR BUILD_ENV_APPLE)
+if(BUILD_ENV_MSVC)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/OTQt6Windows.cmake")
+elseif(BUILD_ENV_APPLE)
     # Handle CMake 3.30+/4.x: Force legacy module for prebuilt Boost (no config files)
     if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
         cmake_policy(SET CMP0167 OLD)  # Use FindBoost module, not config

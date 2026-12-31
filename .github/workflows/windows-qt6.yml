@@ -16,10 +16,10 @@ jobs:
       # Visual Studio related variables
       MSVCVERSION: "Visual Studio 17 2022"  # Visual Studio version
 
-      # Boost-related variables
-      BOOST_TOOLSET: "14.3"                 # Boost MSVC Toolset version
-      BOOST_VERSION: "1.87.0"               # Boost version
-      BOOST_ROOT: C:\local\boost_1_87_0     # Path to Boost library root
+      # VFX Reference Platform CY2027. Only Boost headers are used on Windows.
+      BOOST_VERSION: "1.91.0"
+      BOOST_ROOT: C:\local\boost_1_91_0
+      BOOST_SHA256: 9446c37fd86fecd95254ebe5d368a66ef9b09cec4592b2746979076657e24e65
 
       # OpenCV-related variables
       OPENCV_VERSION: "4.13.0"              # OpenCV version
@@ -39,14 +39,24 @@ jobs:
             C:\tools\opencv
             ${{ env.BOOST_ROOT }}
           key: ${{ runner.os }}-opencv-boost-${{ env.OPENCV_VERSION }}-boost-${{ env.BOOST_VERSION }}
-      # Install OpenCV and Boost if the cache is missing
+
       - name: Install OpenCV and Boost if cache is missing
         if: steps.cache-deps.outputs.cache-hit != 'true'
+        shell: pwsh
         run: |
-          @echo on
-          choco install opencv --version=${{ env.OPENCV_VERSION }} -y || exit /b 1
-          choco install boost-msvc-${{ env.BOOST_TOOLSET }} --version=${{ env.BOOST_VERSION }} -y || exit /b 1
-        shell: cmd
+          choco install opencv --version=$env:OPENCV_VERSION -y
+          if ($LASTEXITCODE) { throw 'OpenCV installation failed' }
+
+          $folder = Split-Path $env:BOOST_ROOT -Leaf
+          $archive = Join-Path $env:RUNNER_TEMP "$folder.7z"
+          curl.exe -fsSL --retry 3 -o $archive "https://archives.boost.io/release/$env:BOOST_VERSION/source/$folder.7z"
+          if ($LASTEXITCODE -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:BOOST_SHA256) {
+            throw 'Boost download or SHA256 verification failed'
+          }
+          7z x -y $archive "-o$(Split-Path $env:BOOST_ROOT)" "$folder\boost\*"
+          if ($LASTEXITCODE -or !(Test-Path "$env:BOOST_ROOT\boost\version.hpp")) {
+            throw 'Boost header extraction failed'
+          }
 
       - name: Cache installed dependencies before compilation
         if: steps.cache-deps.outputs.cache-hit != 'true'
