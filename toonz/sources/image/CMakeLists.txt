@@ -24,7 +24,6 @@ set(HEADERS
     ffmpeg/tiio_ff_mov.h
     sprite/tiio_sprite.h
     mesh/tiio_mesh.h
-    exr/tinyexr_otmod.h
     exr/tiio_exr.h
     tzm/tiio_tzm.h
 )
@@ -56,10 +55,15 @@ set(SOURCES
     ffmpeg/tiio_ff_mov.cpp
     sprite/tiio_sprite.cpp
     mesh/tiio_mesh.cpp
-    exr/tiio_exr.cpp
     tzm/tiio_tzm.cpp
 )
 
+if(WITH_OPENEXR)
+    list(APPEND SOURCES exr/tiio_openexr.cpp)
+else()
+    list(APPEND HEADERS exr/tinyexr_otmod.h)
+    list(APPEND SOURCES exr/tiio_exr.cpp)
+endif()
 
 # Can't build this on FreeBSD: libtiff requires internal API access.
 # Probably some one get luck to fix this.
@@ -157,9 +161,11 @@ if(BUILD_TARGET_WIN AND PLATFORM EQUAL 32)
     )
 endif()
 
-include_directories(
-    ${SDKROOT}/tinyexr
-)
+if(WITH_OPENEXR)
+    target_link_libraries(image PRIVATE OpenEXR::OpenEXR)
+else()
+    target_include_directories(image PRIVATE ${SDKROOT}/tinyexr)
+endif()
 
 
 _find_toonz_library(TNZLIBS "tnzcore;tnzbase;toonzlib")
@@ -202,4 +208,4 @@ elseif(BUILD_ENV_UNIXLIKE)
     endif()
 endif()
 
-target_link_libraries(image Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network ${Z_LIB} ${GLUT_LIB} ${GL_LIB} ${JPEG_LIB} ${TIFF_LIB} ${PNG_LIB} ${EXTRA_LIBS})
+target_link_libraries(image PUBLIC Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Network ${Z_LIB} ${GLUT_LIB} ${GL_LIB} ${JPEG_LIB} ${TIFF_LIB} ${PNG_LIB} ${EXTRA_LIBS})
