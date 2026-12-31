@@ -1,1 +1,2 @@
-Copy boost_1_55_0 to this directory.
+For OTQt6 on Windows, extract boost_1_91_0 here or set BOOST_ROOT to the
+directory containing boost/version.hpp. Only the headers are required.
