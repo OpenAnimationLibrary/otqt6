@@ -720,8 +720,16 @@ void Preferences::definePreferenceItems() {
 
   // Touch / Tablet Settings
   define(winInkEnabled, "winInkEnabled", QMetaType::Bool, false);
-  // This option will be shown & available only when WITH_WINTAB is defined
+  // Retained for Qt 5 builds sharing this preferences file.
   define(useQtNativeWinInk, "useQtNativeWinInk", QMetaType::Bool, false);
+
+#ifdef _WIN32
+  // Leave the two Qt 5 settings intact for users switching between builds.
+  define(windowsTabletInput, "windowsTabletInput", QMetaType::QString, "auto");
+  const QString mode = getStringValue(windowsTabletInput);
+  if (mode != "auto" && mode != "ink" && mode != "wintab")
+    setValue(windowsTabletInput, "auto", false);
+#endif
 
   // Others (not appearing in the popup)
   // Tape Tool: 0 = ask, 1 = continue, 2 = cancel.

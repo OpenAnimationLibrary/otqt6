@@ -64,6 +64,7 @@
 #include <QEvent>
 #include <QCoreApplication>
 #include <QApplication>
+#include <QTabletEvent>
 #include <algorithm>
 
 //===================================================================
@@ -210,6 +211,12 @@ TApp::~TApp() {}
 
 void TApp::init() {
   m_isStarting = true;
+#ifdef Q_OS_WIN
+  // The preferences are loaded by now. Never switch during a stroke.
+  const QString mode =
+      Preferences::instance()->getStringValue(windowsTabletInput);
+  m_tabletInput = WindowsTablet::configure(mode);
+#endif
   IoCmd::newScene();
   m_currentColumn->setColumnIndex(0);
   m_currentFrame->setFrame(0);
@@ -804,6 +811,17 @@ bool TApp::eventFilter(QObject *watched, QEvent *e) {
     m_isPenCloseToTablet = false;
     emit tabletLeft();
   }
+#ifdef Q_OS_WIN
+  // Observe only. A WinTab context alone does not identify the event source.
+  if (e->type() == QEvent::TabletPress) {
+    const auto *pen   = static_cast<QTabletEvent *>(e)->pointingDevice();
+    const auto source = WindowsTablet::sourceFor(pen ? pen->name() : QString());
+    if (source != m_lastTabletSource) {
+      m_lastTabletSource = source;
+      emit tabletSourceChanged();
+    }
+  }
+#endif
 
   return false;  // I just want to peek at the event. It must be processed
                  // anyway.

@@ -7,6 +7,9 @@
 #include <QString>
 
 #include "tools/tool.h"
+#ifdef Q_OS_WIN
+#include "windowstablet.h"
+#endif
 
 // forward declaration
 class TSceneHandle;
@@ -100,6 +103,10 @@ class TApp final : public QObject,
 
   bool m_isStarting;
   bool m_isPenCloseToTablet;
+#ifdef Q_OS_WIN
+  WindowsTablet::Selection m_tabletInput;
+  WindowsTablet::Source m_lastTabletSource = WindowsTablet::Source::NoPress;
+#endif
   bool m_updatingXshLevel;  // updateXshLevel() sets the level palette itself
 
 public:
@@ -208,6 +215,11 @@ public:
 
   bool isPenCloseToTablet() const { return m_isPenCloseToTablet; }
 
+#ifdef Q_OS_WIN
+  WindowsTablet::Selection tabletInput() const { return m_tabletInput; }
+  WindowsTablet::Source lastTabletSource() const { return m_lastTabletSource; }
+#endif
+
   void writeSettings();
 
   void setCurrentXsheetViewer(XsheetViewer *viewer) { m_xsheetViewer = viewer; }
@@ -266,6 +278,7 @@ signals:
   // NOTE: For now QEvent::TabletLeaveProximity is NOT detected on Windows. See
   // QTBUG-53628.
   void tabletLeft();
+  void tabletSourceChanged();
 
   void
   activeViewerChanged();  // TODO: put widgets-related stuffs in some new handle
