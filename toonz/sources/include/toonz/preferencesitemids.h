@@ -224,7 +224,7 @@ enum PreferencesItemId {
   // TounchGestureControl // Touch Gesture is a checkable command and not in
   // preferences.ini
   winInkEnabled,
-  // This option will be shown & available only when WITH_WINTAB is defined
+  // Retained for Qt 5 builds sharing this preferences file.
   useQtNativeWinInk,
 
   //----------
@@ -251,6 +251,9 @@ enum PreferencesItemId {
 
   // Tape Tool confirmation (stored only; no Preferences popup control)
   tapeToolFillRiskPolicy,
+
+  // Append new IDs to keep existing values stable.
+  windowsTabletInput,
 
   PreferencesItemCount
 };

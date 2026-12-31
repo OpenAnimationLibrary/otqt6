@@ -470,6 +470,30 @@ else()
     #)
 endif()
 
+if(BUILD_TARGET_WIN)
+    option(WITH_WINTAB "Allow WinTab selection on a verified Qt Windows kit" ON)
+    # Only this adapter sees private headers. A public-only kit can still
+    # build the app and run with normal Qt tablet handling.
+    add_library(otqt6_tablet STATIC windowstablet.cpp windowstablet.h)
+    target_link_libraries(otqt6_tablet PRIVATE Qt6::Gui)
+    if(WITH_WINTAB AND Qt6Gui_VERSION VERSION_EQUAL 6.8.3
+       AND TARGET Qt6::GuiPrivate AND TARGET Qt6::CorePrivate
+       AND EXISTS "${QT_PATH}/include/QtGui/6.8.3/QtGui/private/qguiapplication_p.h"
+       AND EXISTS "${QT_PATH}/include/QtCore/6.8.3/QtCore/private/qcoreapplication_p.h")
+        target_link_libraries(otqt6_tablet PRIVATE Qt6::GuiPrivate)
+        target_compile_definitions(otqt6_tablet PRIVATE OTQT6_WINTAB)
+        message(STATUS "Tablet input: Qt 6.8.3 Windows selector available")
+    else()
+        message(STATUS "Tablet input: using Qt defaults without WinTab selection")
+    endif()
+    target_link_libraries(OpenToonz otqt6_tablet)
+
+    add_executable(tablet_input_test EXCLUDE_FROM_ALL tests/windowstablet_test.cpp)
+    target_link_libraries(tablet_input_test PRIVATE otqt6_tablet Qt6::Gui)
+    add_executable(tablet_public_test EXCLUDE_FROM_ALL tests/windowstablet_test.cpp windowstablet.cpp)
+    target_link_libraries(tablet_public_test PRIVATE Qt6::Gui)
+endif()
+
 if(WITH_TRANSLATION)
     add_translation(toonz ${HEADERS} ${SOURCES})
     add_compile_translations_command(OpenToonz toonz)

@@ -115,6 +115,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Check tablet selection with the installed Qt 6.8.3 kit
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tablet_input_test tablet_public_test -- /v:minimal
+          if ($LASTEXITCODE) { throw 'Tablet input test build failed' }
+          ./toonz/build/Release/tablet_input_test.exe --require-selector
+          if ($LASTEXITCODE) { throw 'Tablet input test failed' }
+          ./toonz/build/Release/tablet_public_test.exe --public-only
+          if ($LASTEXITCODE) { throw 'Public Qt fallback test failed' }
+
       - name: Compile main.cpp with OpenToonz settings
         run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
       - name: Compile OpenToonz

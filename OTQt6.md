@@ -21,3 +21,38 @@ Source inspection only. No Qt6 build or runtime result yet.
 ## Reporting results
 
 Record the upstream and OTQt6 commits, Qt and MSVC versions, Windows version, reproduction steps, expected and observed behavior, and logs or artifact link. Distinguish passed, failed, blocked and untested. Give each workaround a removal condition and describe any user-visible limitation. Keep platform-specific code guarded. Prepare small upstream proposals with a reproducible test for each confirmed fix.
+
+## Windows tablet input
+
+Choose **Preferences → Touch/Tablet Settings → Tablet Input** and restart
+OpenToonz. The choice is stored as `windowsTabletInput` in `preferences.ini`.
+Changing it leaves the driver settings and both legacy Qt 5 preferences intact.
+
+| Choice | Startup behavior |
+| --- | --- |
+| Automatic (default) | Leave Qt's tablet handling unchanged. |
+| Windows Ink | Disable the WinTab context. The tablet driver must supply Windows pointer events. |
+| WinTab | Ask Qt to open a WinTab context. If the driver is unavailable, the ordinary Qt path remains available. Restart after reconnecting the tablet to retry. |
+
+The panel reports the WinTab context for this session and the source of the last
+pen press separately. A context can be active while a driver also delivers
+Windows pointer events. The application does not discard or synthesize strokes
+in response to the choice.
+
+The Windows adapter uses the [private Qt 6.8.3 API](https://github.com/qt/qtbase/blob/v6.8.3/src/plugins/platforms/windows/qwindowsapplication.cpp#L59-L73).
+Only the adapter links Qt's private headers. Other Qt versions, missing private
+headers or `-DWITH_WINTAB=OFF` leave selection disabled and preserve the saved
+choice. Verify the interface, selector test and hardware cases on another kit
+before extending the version check. Retire the private code if Qt exposes a
+supported equivalent.
+
+### Pen regression check
+
+1. Keep the driver settings fixed. Restart for each input choice. Check the
+   session status, tap the canvas and verify the last pen source.
+2. Tap ten times without dragging. Expect ten marks, each undoable once.
+   Repeat on vector, Toonz raster and raster levels. Save and reopen.
+3. Compare pressure ramps, fast strokes, eraser, barrel buttons and mouse
+   input at 100% and 150% display scaling. Check for duplicate marks.
+4. Without a WinTab driver, request WinTab and restart. Confirm the fallback
+   message, normal mouse operation and a retained choice on the next launch.

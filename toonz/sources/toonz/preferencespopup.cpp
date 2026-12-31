@@ -1511,6 +1511,7 @@ QString PreferencesPopup::getUIString(PreferencesItemId id) {
 
       // Touch / Tablet Settings
       // Touch Gesture is a checkable command and not in preferences.ini
+      {windowsTabletInput, tr("Tablet Input*")},
       {winInkEnabled, tr("Enable Windows Ink Support* (EXPERIMENTAL)")},
       {useQtNativeWinInk,
        tr("Use Qt's Native Windows Ink Support*\n(CAUTION: This options is "
@@ -1529,6 +1530,10 @@ QString PreferencesPopup::getUIString(PreferencesItemId id) {
 QList<ComboBoxItem> PreferencesPopup::getComboItemList(
     PreferencesItemId id) const {
   const static QMap<PreferencesItemId, QList<ComboBoxItem>> comboItemsTable = {
+      {windowsTabletInput,
+       {{tr("Automatic"), "auto"},
+        {tr("Windows Ink"), "ink"},
+        {tr("WinTab"), "wintab"}}},
       {pathAliasPriority,
        {{tr("Project Folder Aliases (+drawings, +scenes, etc.)"),
          Preferences::ProjectFolderAliases},
@@ -2742,7 +2747,63 @@ QWidget* PreferencesPopup::createTouchTabletPage() {
   setupLayout(lay);
 
   lay->addWidget(enableTouchGestures, 0, 0, 1, 2);
+#ifdef Q_OS_WIN
+  insertUI(windowsTabletInput, lay, getComboItemList(windowsTabletInput));
+  auto* combo = getUI<QComboBox*>(windowsTabletInput);
+  combo->setToolTip(
+      tr("Automatic keeps Qt's default. Windows Ink disables "
+         "WinTab. WinTab needs a compatible tablet driver. "
+         "These options do not change the driver settings."));
+
+  TApp* app        = TApp::instance();
+  const auto input = app->tabletInput();
+  QString status;
+  switch (input.winTab) {
+  case WindowsTablet::Context::Unavailable:
+    combo->setEnabled(false);
+    status =
+        tr("Tablet selection is unavailable with this Qt setup. "
+           "This session uses Qt's default.");
+    break;
+  case WindowsTablet::Context::Inactive:
+    status = input.failed
+                 ? tr("WinTab could not start. This session uses Qt's default. "
+                      "Check the tablet driver and restart OpenToonz.")
+                 : tr("WinTab is inactive in this session.");
+    break;
+  case WindowsTablet::Context::Active:
+    status = input.failed ? tr("WinTab could not be disabled in this session.")
+                          : tr("WinTab is active in this session.");
+    break;
+  }
+  auto* context = new QLabel(status);
+  context->setWordWrap(true);
+  lay->addWidget(context, lay->rowCount(), 0, 1, 3);
+  auto* source    = new QLabel;
+  auto showSource = [app, source]() {
+    switch (app->lastTabletSource()) {
+    case WindowsTablet::Source::NoPress:
+      source->setText(tr("No pen press detected yet."));
+      break;
+    case WindowsTablet::Source::WinTab:
+      source->setText(tr("Last pen press from WinTab"));
+      break;
+    case WindowsTablet::Source::WindowsInk:
+      source->setText(tr("Last pen press from Windows Ink"));
+      break;
+    case WindowsTablet::Source::Other:
+      source->setText(tr("Last pen press from an unidentified source"));
+      break;
+    }
+  };
+  showSource();
+  connect(app, &TApp::tabletSourceChanged, source, showSource);
+  lay->addWidget(source, lay->rowCount(), 0, 1, 3);
+#endif
   lay->setRowStretch(lay->rowCount(), 1);
+#ifdef Q_OS_WIN
+  insertFootNote(lay);
+#endif
   widget->setLayout(lay);
 
   connect(enableTouchGestures, &CheckBox::clicked, touchAction,
