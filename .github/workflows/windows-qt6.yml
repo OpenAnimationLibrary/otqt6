@@ -1,6 +1,11 @@
 name: Windows Qt6
 on:
   workflow_dispatch:
+    inputs:
+      openexr:
+        description: Build and test the optional OpenEXR 3.5 backend
+        type: boolean
+        default: false
   pull_request:
     paths: ['toonz/**', 'thirdparty/**', '.github/workflows/windows-qt6.yml']
 permissions:
@@ -13,6 +18,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     env:
+      WITH_OPENEXR: ${{ inputs.openexr && 'ON' || 'OFF' }}
+
       # Visual Studio related variables
       MSVCVERSION: "Visual Studio 17 2022"  # Visual Studio version
 
@@ -29,6 +36,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           lfs: false
+          fetch-depth: 2
+
+      - name: Exercise OpenEXR on changes to the optional backend
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $changed = git diff --name-only HEAD^1 HEAD -- toonz/cmake/OpenEXR.cmake toonz/sources/image/exr/tiio_openexr.cpp toonz/sources/image/tests/tiio_exr_test.cpp
+          if ($LASTEXITCODE) { throw 'Could not inspect the PR diff' }
+          if ($changed) { 'WITH_OPENEXR=ON' >> $env:GITHUB_ENV }
 
       # Cache OpenCV and Boost libraries
       - name: Cache OpenCV and Boost
@@ -95,7 +111,7 @@ jobs:
           copy /Y libpng-1.6.21\scripts\pnglibconf.h.prebuilt libpng-1.6.21\pnglibconf.h
 
           cd ..
-          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%"
+          cmake -S toonz/sources -B toonz/build -G "%MSVCVERSION%" -T v143 -A x64 -DQT_PATH="%QT_ROOT_DIR%" -DBOOST_ROOT="%BOOST_ROOT%" -DOpenCV_DIR="%OpenCV_DIR%" -DWITH_OPENEXR=%WITH_OPENEXR%
         shell: cmd
       - name: Build and verify Toonz Raster compression helpers
         run: |
@@ -157,6 +173,16 @@ jobs:
             if (!(Test-Path "OTQt6/$file")) { throw "Missing $file" }
           }
           Copy-Item stuff OTQt6/portablestuff -Recurse
+          if ($env:WITH_OPENEXR -eq 'ON') {
+            $deps = 'toonz/build/_deps'
+            $licenses = New-Item -ItemType Directory -Path OTQt6/licenses -Force
+            Copy-Item "$deps/imath-src/LICENSE.md" "$licenses/Imath.md"
+            Copy-Item "$deps/openexr-src/LICENSE.md" "$licenses/OpenEXR.md"
+            Copy-Item "$deps/openexr-src/PATENTS" "$licenses/OpenEXR-PATENTS.txt"
+            Copy-Item "$deps/openexr-src/external/deflate/COPYING" "$licenses/libdeflate.txt"
+            Copy-Item "$deps/openexr-src/external/OpenJPH/LICENSE" "$licenses/OpenJPH.txt"
+            Copy-Item "$deps/openexr-src/external/zstd/LICENSE" "$licenses/zstd.txt"
+          }
 
       - uses: actions/upload-artifact@v6
         with:
@@ -205,3 +231,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'TLV test build failed' }
           Copy-Item toonz/build/Release/tlv_roundtrip.exe OTQt6/
           ./OTQt6/tlv_roundtrip.exe
+
+      - name: Round-trip OpenEXR images through the registered reader and writer
+        if: env.WITH_OPENEXR == 'ON'
+        shell: pwsh
+        run: |
+          cmake --build toonz/build --config Release --target tiio_exr_test -- /v:minimal
+          if ($LASTEXITCODE) { throw 'OpenEXR test build failed' }
+          Copy-Item toonz/build/Release/tiio_exr_test.exe OTQt6/
+          ./OTQt6/tiio_exr_test.exe

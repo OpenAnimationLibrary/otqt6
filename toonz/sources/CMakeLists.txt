@@ -9,6 +9,11 @@ message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
 
 project(OpenToonz LANGUAGES C CXX)
 
+option(WITH_OPENEXR "Use OpenEXR 3.5 for EXR image I/O instead of TinyEXR" OFF)
+if(WITH_OPENEXR)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/OpenEXR.cmake")
+endif()
+
 #-----------------------------------------------------------------------------
 # Platform Specific Defaults
 
@@ -782,4 +787,9 @@ if(BUILD_ENV_MSVC)
     add_executable(tlv_roundtrip EXCLUDE_FROM_ALL image/tests/tlv_roundtrip.cpp)
     target_link_libraries(tlv_roundtrip PRIVATE image tnzcore Qt6::Widgets)
     add_dependencies(tlv_roundtrip lzocompress lzodecompress)
+endif()
+
+if(WITH_OPENEXR)
+    add_executable(tiio_exr_test EXCLUDE_FROM_ALL image/tests/tiio_exr_test.cpp)
+    target_link_libraries(tiio_exr_test PRIVATE image tnzcore Qt6::Widgets OpenEXR::OpenEXR)
 endif()
