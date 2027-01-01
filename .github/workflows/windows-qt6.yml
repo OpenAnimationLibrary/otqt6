@@ -159,6 +159,15 @@ jobs:
           ./toonz/build/Release/recent_files_test.exe
           if ($LASTEXITCODE) { throw 'Recent files test failed' }
 
+      - name: Test TabBar painting during insertion and rebuild
+        shell: pwsh
+        run: |
+          cmake -S toonz/sources/toonzqt/tests -B build/tabbar -G "$env:MSVCVERSION" -T v143 -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          if ($LASTEXITCODE) { throw 'TabBar test configuration failed' }
+          cmake --build build/tabbar --config Release -- /v:minimal
+          if ($LASTEXITCODE) { throw 'TabBar test build failed' }
+          ctest --test-dir build/tabbar -C Release --output-on-failure --no-tests=error
+
       - name: Compile main.cpp with OpenToonz settings
         run: cmake --build toonz/build --config Release --target otqt6_startup -- /v:minimal
       - name: Compile OpenToonz
